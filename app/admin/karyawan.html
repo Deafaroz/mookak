@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Karyawan · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="../beranda.html" aria-label="Kembali ke beranda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Admin</p>
+        <h1 class="hero__title">Karyawan</h1>
+        <p class="hero__text" id="hero-text">Memuat daftar karyawan…</p>
+      </section>
+
+      <!-- Kode aktivasi yang baru dibuat. Hanya muncul sekali. -->
+      <section class="card" id="code-card" hidden>
+        <div class="code-box">
+          <p class="code-box__label">Kode aktivasi</p>
+          <p class="code-box__value" id="code-value">000000</p>
+          <p class="code-box__sub" id="code-sub">Untuk —</p>
+          <div class="code-box__actions">
+            <button class="btn btn--ghost" type="button" id="btn-copy">Salin</button>
+            <a class="btn btn--primary" id="btn-wa" href="#" target="_blank" rel="noopener">Kirim WhatsApp</a>
+          </div>
+        </div>
+        <p class="hint">
+          Kode ini hanya ditampilkan sekali dan berlaku 7 hari. Catat atau kirim sekarang —
+          setelah layar ini ditutup, kode tidak bisa dilihat lagi dan harus dibuat ulang.
+        </p>
+        <button class="btn btn--text btn--block" type="button" id="btn-code-close">Sudah, tutup</button>
+      </section>
+
+      <section class="card" id="branch-card">
+        <h2 class="card__title">Lokasi kantor</h2>
+        <p class="card__text" id="branch-text">Memuat cabang…</p>
+        <a class="btn btn--ghost btn--block" href="perusahaan.html" style="margin-top:12px">
+          Atur cabang &amp; lokasi
+        </a>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Tambah karyawan</h2>
+        <p class="card__text">
+          Karyawan yang ditambahkan di sini belum punya akun. Setelah dibuatkan kode,
+          mereka aktivasi sendiri lewat halaman daftar.
+        </p>
+
+        <button class="btn btn--primary btn--block" type="button" id="btn-open-form" style="margin-top:12px">
+          Tambah karyawan
+        </button>
+
+        <form id="form-employee" hidden style="margin-top:14px" novalidate>
+          <div class="field">
+            <label class="field__label" for="emp-name">Nama lengkap</label>
+            <input class="input" id="emp-name" type="text" autocomplete="name" placeholder="Nama karyawan">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="emp-email">Email</label>
+            <input class="input" id="emp-email" type="email" inputmode="email" autocomplete="off"
+                   placeholder="nama@perusahaan.com">
+            <p class="hint">Boleh dikosongkan; karyawan tetap bisa aktivasi dengan kode.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="emp-phone">Nomor WhatsApp</label>
+            <input class="input" id="emp-phone" type="tel" inputmode="tel" autocomplete="off"
+                   placeholder="08xxxxxxxxxx">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="emp-position">Jabatan</label>
+            <input class="input" id="emp-position" type="text" placeholder="Contoh: Staf gudang">
+          </div>
+
+          <div class="field" id="branch-field">
+            <label class="field__label" for="emp-branch">Cabang / lokasi kerja</label>
+            <select class="input" id="emp-branch"></select>
+            <p class="hint">Absen karyawan dicocokkan dengan titik lokasi cabang ini.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="emp-role">Peran di aplikasi</label>
+            <select class="input" id="emp-role">
+              <option value="employee">Karyawan</option>
+              <option value="supervisor">Supervisor</option>
+              <option value="hr_admin">HR / admin</option>
+            </select>
+          </div>
+
+          <p class="form-msg" id="form-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save">Simpan karyawan</button>
+          <button class="btn btn--text btn--block" type="button" id="btn-cancel">Batal</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Daftar karyawan</h2>
+
+        <div class="field" style="margin:12px 0 4px">
+          <label class="field__label" for="search">Cari</label>
+          <input class="input" id="search" type="search" placeholder="Nama, jabatan, atau email">
+        </div>
+
+        <div id="emp-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import {
+      listEmployees, listActiveInvites, listBranches, createEmployee, createInvite, revokeInvite,
+    } from '../assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
+
+    const state = {
+      employees: [],
+      branches: [],
+      invites: new Map(),   // employee_id -> { id, expires_at }
+      lastInvite: null,
+      search: '',
+    };
+
+    const ROLE_LABEL = {
+      employee: 'Karyawan',
+      supervisor: 'Supervisor',
+      hr_admin: 'HR / admin',
+      company_admin: 'Admin perusahaan',
+    };
+
+    const dateFmt = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric', month: 'short', year: 'numeric',
+    });
+
+    const initials = (name) =>
+      String(name || '?')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0] || '')
+        .join('')
+        .toUpperCase();
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    showDemoBanners();
+
+    /* ---------------- muat data ---------------- */
+
+    async function refresh() {
+      const [emps, invites, branches] = await Promise.all([
+        listEmployees(), listActiveInvites(), listBranches(),
+      ]);
+
+      if (!emps.ok) {
+        $('#emp-list').innerHTML = `<p class="empty">${esc(emps.message)}</p>`;
+        $('#hero-text').textContent = 'Daftar karyawan belum bisa dimuat.';
+        return;
+      }
+
+      state.employees = emps.data;
+      state.branches = branches.ok ? branches.data.filter((b) => b.is_active) : [];
+      state.invites = new Map(
+        (invites.ok ? invites.data : []).map((row) => [row.employee_id, row]),
+      );
+      paintBranches();
+      paint();
+    }
+
+    /** Ringkasan cabang + pilihan cabang di formulir karyawan. */
+    function paintBranches() {
+      const branchField = $('#branch-field');
+      const select = $('#emp-branch');
+      const noBranch = state.branches.length === 0;
+
+      if (noBranch) {
+        $('#branch-text').textContent =
+          'Belum ada cabang. Tambahkan dulu lokasi kantor, karena absen karyawan ' +
+          'dicocokkan dengan titik cabang.';
+        $('#btn-open-form').hidden = true;
+        $('#form-employee').hidden = true;
+      } else {
+        const head = state.branches.find((b) => b.is_head_office) ?? state.branches[0];
+        $('#branch-text').textContent = state.branches.length === 1
+          ? `${head.name} — titik absen sudah siap.`
+          : `${state.branches.length} cabang aktif. Karyawan ditempatkan sesuai cabangnya.`;
+        if ($('#form-employee').hidden) $('#btn-open-form').hidden = false;
+      }
+
+      if (branchField) branchField.hidden = noBranch;
+
+      if (select) {
+        const previous = select.value;
+        select.innerHTML = state.branches.map((b) =>
+          `<option value="${esc(b.id)}">${esc(b.name)}${b.is_head_office ? ' (kantor pusat)' : ''}</option>`,
+        ).join('');
+
+        if (previous && state.branches.some((b) => b.id === previous)) {
+          select.value = previous;
+        } else if (state.branches.some((b) => b.is_head_office)) {
+          select.value = state.branches.find((b) => b.is_head_office).id;
+        }
+      }
+    }
+
+    function paint() {
+      const active = state.employees.filter((e) => e.is_active);
+      const noAccount = active.filter((e) => !e.user_id).length;
+
+      $('#hero-text').textContent = active.length
+        ? `${active.length} karyawan aktif · ${noAccount} belum punya akun`
+        : 'Belum ada karyawan. Tambahkan yang pertama di bawah.';
+
+      const query = state.search.trim().toLowerCase();
+      const branchName = new Map(state.branches.map((b) => [b.id, b.name]));
+
+      const rows = active.filter((e) => {
+        if (!query) return true;
+        return [e.full_name, e.position, e.email, branchName.get(e.branch_id)]
+          .filter(Boolean)
+          .some((field) => field.toLowerCase().includes(query));
+      });
+
+      if (!rows.length) {
+        $('#emp-list').innerHTML = `<p class="empty">${
+          query ? 'Tidak ada yang cocok dengan pencarian.' : 'Belum ada karyawan.'
+        }</p>`;
+        return;
+      }
+
+      $('#emp-list').innerHTML = rows.map((emp) => {
+        const invite = state.invites.get(emp.id);
+        let badge;
+        let actions = '';
+
+        if (emp.user_id) {
+          badge = '<span class="badge badge--ok">Sudah punya akun</span>';
+        } else if (invite) {
+          badge = `<span class="badge badge--wait">Kode aktif s/d ${
+            dateFmt.format(new Date(invite.expires_at))
+          }</span>`;
+          actions = `
+            <button class="btn btn--ghost btn--sm" data-revoke="${esc(invite.id)}">Batalkan kode</button>
+            <button class="btn btn--text btn--sm" data-invite="${esc(emp.id)}">Buat kode baru</button>`;
+        } else {
+          badge = '<span class="badge badge--off">Belum aktivasi</span>';
+          actions = `<button class="btn btn--primary btn--sm" data-invite="${esc(emp.id)}">
+            Buat kode aktivasi</button>`;
+        }
+
+        const meta = [
+          branchName.get(emp.branch_id), emp.position, emp.email, emp.phone,
+        ].filter(Boolean).map(esc).join(' · ');
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(initials(emp.full_name))}</div>
+            <div class="emp__body">
+              <div class="emp__name">${esc(emp.full_name)} ${badge}</div>
+              <p class="emp__meta">${meta || ROLE_LABEL[emp.role] || 'Karyawan'}</p>
+              ${actions ? `<div class="emp__actions">${actions}</div>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ---------------- kode aktivasi ---------------- */
+
+    function waLink(phone, code, name, expiresAt) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      const target = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+      const link = new URL('../daftar.html', location.href).href;
+
+      const text =
+        `Halo ${name}, ini kode aktivasi akun Absen kamu: ${code}\n` +
+        `Berlaku sampai ${dateFmt.format(new Date(expiresAt))}.\n` +
+        `Buka ${link} lalu masukkan kode ini dan buat password kamu sendiri.`;
+
+      const url = `https://wa.me/${target ? encodeURIComponent(target) : ''}?text=${encodeURIComponent(text)}`;
+      return url;
+    }
+
+    function showCode(invite) {
+      state.lastInvite = invite;
+
+      $('#code-value').textContent = invite.code;
+      $('#code-sub').textContent =
+        `Untuk ${invite.full_name} · berlaku sampai ${dateFmt.format(new Date(invite.expires_at))}`;
+
+      const wa = $('#btn-wa');
+      if (invite.phone) {
+        wa.href = waLink(invite.phone, invite.code, invite.full_name, invite.expires_at);
+        wa.hidden = false;
+      } else {
+        wa.hidden = true;
+      }
+
+      $('#code-card').hidden = false;
+      $('#code-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    $('#btn-code-close').addEventListener('click', () => {
+      $('#code-card').hidden = true;
+      state.lastInvite = null;
+    });
+
+    $('#btn-copy').addEventListener('click', async () => {
+      if (!state.lastInvite) return;
+      try {
+        await navigator.clipboard.writeText(state.lastInvite.code);
+        toast('Kode disalin.');
+      } catch {
+        toast('Tidak bisa menyalin otomatis. Catat kodenya manual.');
+      }
+    });
+
+    /* ---------------- aksi daftar ---------------- */
+
+    $('#emp-list').addEventListener('click', async (event) => {
+      const inviteBtn = event.target.closest('[data-invite]');
+      const revokeBtn = event.target.closest('[data-revoke]');
+      if (!inviteBtn && !revokeBtn) return;
+
+      if (inviteBtn) {
+        setBusy(inviteBtn, true, 'Membuat…');
+        const result = await createInvite(inviteBtn.dataset.invite);
+        setBusy(inviteBtn, false);
+
+        if (!result.ok) {
+          toast(result.message);
+          return;
+        }
+
+        showCode(result.data);
+        await refresh();
+        return;
+      }
+
+      if (!confirm('Batalkan kode aktivasi ini? Karyawan tidak bisa lagi memakainya.')) return;
+
+      setBusy(revokeBtn, true, 'Membatalkan…');
+      const result = await revokeInvite(revokeBtn.dataset.revoke);
+      setBusy(revokeBtn, false);
+
+      toast(result.ok ? 'Kode dibatalkan.' : result.message);
+      if (result.ok) await refresh();
+    });
+
+    /* ---------------- tambah karyawan ---------------- */
+
+    $('#btn-open-form').addEventListener('click', () => {
+      $('#form-employee').hidden = false;
+      $('#btn-open-form').hidden = true;
+      $('#emp-name').focus();
+    });
+
+    $('#btn-cancel').addEventListener('click', () => {
+      $('#form-employee').hidden = true;
+      $('#btn-open-form').hidden = false;
+      clearMessage($('#form-msg'));
+    });
+
+    $('#form-employee').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const name = $('#emp-name').value.trim();
+      const email = $('#emp-email').value.trim();
+      const phone = $('#emp-phone').value.trim().replace(/[\s-]/g, '');
+      const position = $('#emp-position').value.trim();
+      const role = $('#emp-role').value;
+      const branchId = $('#emp-branch').value;
+
+      const msg = $('#form-msg');
+      clearMessage(msg);
+
+      if (name.length < 2) {
+        showMessage(msg, 'Nama karyawan belum diisi.', 'error');
+        $('#emp-name').focus();
+        return;
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        showMessage(msg, 'Email belum benar. Contoh: nama@perusahaan.com', 'error');
+        $('#emp-email').focus();
+        return;
+      }
+      if (phone && !/^(\+?62|0)8[0-9]{7,13}$/.test(phone)) {
+        showMessage(msg, 'Nomor WhatsApp belum benar. Contoh: 081234567890', 'error');
+        $('#emp-phone').focus();
+        return;
+      }
+
+      const btn = $('#btn-save');
+      setBusy(btn, true, 'Menyimpan…');
+      const result = await createEmployee({
+        fullName: name, email, phone, position, role, branchId,
+      });
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      $('#form-employee').reset();
+      $('#form-employee').hidden = true;
+      paintBranches();
+      $('#btn-open-form').hidden = false;
+      toast(`${name} ditambahkan.`);
+      await refresh();
+    });
+
+    $('#search').addEventListener('input', (event) => {
+      state.search = event.target.value;
+      paint();
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;                 // sedang dialihkan ke halaman masuk
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#emp-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-open-form').disabled = true;
+        return;
+      }
+
+      const role = session.employee?.role;
+      if (!['hr_admin', 'company_admin'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>
