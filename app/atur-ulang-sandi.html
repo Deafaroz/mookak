@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Password baru · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="auth">
+    <header class="auth__head">
+      <a class="logo" href="index.html" aria-label="Absen">
+        <span class="logo__mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+            <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+            <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+            <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+            <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+          </svg>
+        </span>
+        <span class="logo__text">Absen</span>
+      </a>
+      <p class="auth__tagline">Buat password baru untuk akunmu.</p>
+    </header>
+
+    <main class="auth__card">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <h1 class="auth__title">Password baru</h1>
+      <p class="auth__sub">Minimal 10 karakter. Gunakan yang mudah kamu ingat tetapi sulit ditebak.</p>
+
+      <form id="form-password" novalidate>
+        <div class="field">
+          <label class="field__label" for="password">Password baru</label>
+          <div class="input-wrap">
+            <input class="input" id="password" type="password" autocomplete="new-password"
+                   placeholder="Minimal 10 karakter" required>
+            <button type="button" class="input-wrap__btn" data-toggle-password="password"
+                    aria-label="Tampilkan password" aria-pressed="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <div class="pw" id="pw-meter" aria-hidden="true">
+            <div class="pw__bars">
+              <span class="pw__bar"></span><span class="pw__bar"></span><span class="pw__bar"></span>
+            </div>
+            <p class="pw__label">Minimal 10 karakter</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="password2">Ulangi password baru</label>
+          <input class="input" id="password2" type="password" autocomplete="new-password"
+                 placeholder="Ketik ulang password" required>
+        </div>
+
+        <p class="form-msg" id="msg" role="alert"></p>
+
+        <button class="btn btn--primary btn--block" type="submit" id="btn-submit">Simpan password</button>
+      </form>
+    </main>
+
+    <footer class="auth__foot">
+      Sudah bisa masuk? <a class="link" href="login.html">Ke halaman masuk</a>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { updatePassword, getSession } from './assets/js/auth.js';
+    import { getClient } from './assets/js/supabase.js';
+    import {
+      $, toast, setBusy, showMessage, clearMessage,
+      bindPasswordToggles, showDemoBanners, paintPasswordMeter,
+    } from './assets/js/ui.js';
+
+    bindPasswordToggles();
+    showDemoBanners();
+
+    const form = $('#form-password');
+    const msg = $('#msg');
+    const btn = $('#btn-submit');
+    const pwMeter = $('#pw-meter');
+
+    $('#password').addEventListener('input', (event) => {
+      paintPasswordMeter(pwMeter, event.target.value);
+    });
+
+    // Tautan pemulihan membawa sesi sementara. Bila tidak ada, tautannya sudah
+    // kedaluwarsa atau dibuka di perangkat lain.
+    (async () => {
+      if (!isConfigured) return;
+      const db = await getClient();
+      if (!db) return;
+      await getSession();
+      const { data } = await db.auth.getSession();
+      if (!data?.session) {
+        showMessage(
+          msg,
+          'Tautan ini sudah tidak berlaku. Minta tautan baru dari halaman lupa password.',
+          'info'
+        );
+      }
+    })();
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearMessage(msg);
+
+      const password = $('#password').value;
+      const password2 = $('#password2').value;
+
+      if (password.length < 10) {
+        showMessage(msg, 'Password minimal 10 karakter.', 'error');
+        return;
+      }
+      if (password !== password2) {
+        showMessage(msg, 'Kedua password belum sama.', 'error');
+        return;
+      }
+
+      setBusy(btn, true, 'Menyimpan…');
+      let result;
+      try {
+        result = await updatePassword(password);
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast('Password baru tersimpan.');
+      if (!isConfigured) {
+        showMessage(msg, 'Mode tampilan — password belum benar-benar diubah.', 'info');
+        return;
+      }
+      setTimeout(() => location.replace('index.html'), 900);
+    });
+  </script>
+</body>
+</html>
