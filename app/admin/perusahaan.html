@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Perusahaan · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="../beranda.html" aria-label="Kembali ke beranda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Langkah 1 · Admin</p>
+        <h1 class="hero__title">Perusahaan</h1>
+        <p class="hero__text" id="hero-text">Memuat data perusahaan…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Kenapa cabang diatur dulu?</h2>
+        <p class="card__text">
+          Absen dicocokkan dengan titik lokasi kantor. Jadi sebelum menambah karyawan,
+          tentukan dulu di mana saja kantor atau cabang kamu berada. Satu perusahaan boleh
+          punya banyak cabang, dan setiap karyawan ditempatkan di salah satunya.
+        </p>
+        <ul class="check-list" style="margin-top:12px">
+          <li>Satu titik lokasi + radius absen per cabang</li>
+          <li>Karyawan cabang Bandung tidak bisa absen dari Jakarta</li>
+          <li>Bisa diubah kapan saja oleh HR atau admin</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title" id="form-title">Tambah cabang</h2>
+        <p class="card__text">
+          Berdiri di lokasi kantor saat mengambil titik, supaya absen karyawan tepat.
+        </p>
+
+        <form id="form-branch" novalidate style="margin-top:14px">
+          <input type="hidden" id="br-id">
+
+          <div class="field">
+            <label class="field__label" for="br-name">Nama cabang</label>
+            <input class="input" id="br-name" type="text" placeholder="Contoh: Kantor Pusat / Cabang Bandung">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="br-address">Alamat</label>
+            <input class="input" id="br-address" type="text" placeholder="Alamat singkat (boleh dikosongkan)">
+          </div>
+
+          <div class="field">
+            <label class="field__label">Titik lokasi kantor</label>
+            <button class="btn btn--ghost btn--block" type="button" id="btn-geo">
+              Ambil lokasi saya sekarang
+            </button>
+            <p class="hint" id="geo-hint">
+              Izinkan akses lokasi di HP ini. Titik yang tersimpan adalah posisi kamu saat
+              tombol ditekan.
+            </p>
+            <div class="field__row" style="align-items:center; gap:8px; margin-top:8px">
+              <input class="input" id="br-lat" type="text" inputmode="decimal" placeholder="Lintang">
+              <input class="input" id="br-lng" type="text" inputmode="decimal" placeholder="Bujur">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="br-radius">Radius absen</label>
+            <select class="input" id="br-radius">
+              <option value="50">50 meter</option>
+              <option value="100" selected>100 meter (disarankan)</option>
+              <option value="150">150 meter</option>
+              <option value="200">200 meter</option>
+              <option value="300">300 meter</option>
+              <option value="500">500 meter</option>
+            </select>
+            <p class="hint">
+              Karyawan boleh absen selama jaraknya masih di dalam radius ini. Untuk gedung
+              bertingkat, 100–200 meter biasanya cukup.
+            </p>
+          </div>
+
+          <div class="field__row">
+            <label class="field__label" for="br-head">Jadikan kantor pusat</label>
+            <input type="checkbox" id="br-head" style="width:22px;height:22px">
+          </div>
+
+          <p class="form-msg" id="branch-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save">Simpan cabang</button>
+          <button class="btn btn--text btn--block" type="button" id="btn-cancel" hidden>Batal ubah</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Daftar cabang</h2>
+        <div id="branch-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Sudah selesai?</h2>
+        <p class="card__text">
+          Setelah lokasi kantor tersimpan, lanjut menambahkan karyawan dan membagikan
+          kode aktivasi ke mereka.
+        </p>
+        <a class="btn btn--primary btn--block" href="karyawan.html" style="margin-top:12px">
+          Lanjut: tambah karyawan
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import { getCompany, listBranches, listEmployees, saveBranch } from '../assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
+
+    const state = { branches: [], employees: [], company: null, editingId: null };
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    showDemoBanners();
+
+    /* ---------------- muat data ---------------- */
+
+    async function refresh() {
+      const [company, branches, employees] = await Promise.all([
+        getCompany(), listBranches(), listEmployees(),
+      ]);
+
+      if (!branches.ok) {
+        $('#branch-list').innerHTML = `<p class="empty">${esc(branches.message)}</p>`;
+        $('#hero-text').textContent = 'Daftar cabang belum bisa dimuat.';
+        return;
+      }
+
+      state.company = company.ok ? company.data : null;
+      state.branches = branches.data;
+      state.employees = employees.ok ? employees.data : [];
+
+      paintHero();
+      paintBranches();
+    }
+
+    function paintHero() {
+      const active = state.branches.filter((b) => b.is_active);
+      const name = state.company?.name ? esc(state.company.name) : 'Perusahaan kamu';
+
+      $('#hero-text').innerHTML = active.length
+        ? `${name} · ${active.length} cabang aktif.`
+        : `${name} · belum ada cabang. Tambahkan yang pertama di bawah.`;
+    }
+
+    function paintBranches() {
+      if (!state.branches.length) {
+        $('#branch-list').innerHTML =
+          '<p class="empty">Belum ada cabang. Tambahkan satu di form atas.</p>';
+        return;
+      }
+
+      const countByBranch = new Map();
+      state.employees
+        .filter((e) => e.is_active)
+        .forEach((e) => {
+          if (!e.branch_id) return;
+          countByBranch.set(e.branch_id, (countByBranch.get(e.branch_id) || 0) + 1);
+        });
+
+      $('#branch-list').innerHTML = state.branches.map((branch) => {
+        const people = countByBranch.get(branch.id) || 0;
+        const badge = branch.is_active
+          ? '<span class="badge badge--ok">Aktif</span>'
+          : '<span class="badge badge--off">Nonaktif</span>';
+        const head = branch.is_head_office
+          ? ' <span class="badge badge--wait">Kantor pusat</span>'
+          : '';
+
+        const meta = [
+          branch.address,
+          `${people} karyawan`,
+          branch.latitude != null
+            ? `titik absen ${branch.geofence_radius_m} m`
+            : 'titik absen belum diatur',
+        ].filter(Boolean).map(esc).join(' · ');
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(
+              String(branch.name).trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase(),
+            )}</div>
+            <div class="emp__body">
+              <div class="emp__name">${esc(branch.name)} ${badge}${head}</div>
+              <p class="emp__meta">${meta}</p>
+              <div class="emp__actions">
+                <button class="btn btn--ghost btn--sm" data-edit="${esc(branch.id)}">Ubah</button>
+                <button class="btn btn--text btn--sm" data-toggle="${esc(branch.id)}">
+                  ${branch.is_active ? 'Nonaktifkan' : 'Aktifkan kembali'}
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ---------------- form ---------------- */
+
+    function resetForm() {
+      state.editingId = null;
+      $('#form-branch').reset();
+      $('#br-id').value = '';
+      $('#br-radius').value = '100';
+      $('#form-title').textContent = 'Tambah cabang';
+      $('#btn-save').textContent = 'Simpan cabang';
+      $('#btn-cancel').hidden = true;
+      clearMessage($('#branch-msg'));
+      $('#geo-hint').textContent =
+        'Izinkan akses lokasi di HP ini. Titik yang tersimpan adalah posisi kamu saat tombol ditekan.';
+    }
+
+    function startEdit(branch) {
+      state.editingId = branch.id;
+      $('#br-id').value = branch.id;
+      $('#br-name').value = branch.name || '';
+      $('#br-address').value = branch.address || '';
+      $('#br-lat').value = branch.latitude != null ? String(branch.latitude) : '';
+      $('#br-lng').value = branch.longitude != null ? String(branch.longitude) : '';
+      $('#br-radius').value = String(branch.geofence_radius_m || 100);
+      $('#br-head').checked = Boolean(branch.is_head_office);
+      $('#form-title').textContent = 'Ubah cabang';
+      $('#btn-save').textContent = 'Simpan perubahan';
+      $('#btn-cancel').hidden = false;
+      clearMessage($('#branch-msg'));
+      $('#form-branch').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#br-name').focus();
+    }
+
+    $('#btn-cancel').addEventListener('click', resetForm);
+
+    /* ---------------- ambil titik GPS ---------------- */
+
+    $('#btn-geo').addEventListener('click', (event) => {
+      const btn = event.currentTarget;
+
+      if (!('geolocation' in navigator)) {
+        toast('HP ini belum mendukung pengambilan lokasi.');
+        return;
+      }
+
+      setBusy(btn, true, 'Mencari lokasi…');
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setBusy(btn, false);
+          const { latitude, longitude, accuracy } = pos.coords;
+          $('#br-lat').value = latitude.toFixed(6);
+          $('#br-lng').value = longitude.toFixed(6);
+          $('#geo-hint').textContent =
+            `Titik tersimpan: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} ` +
+            `(akurasi ±${Math.round(accuracy)} m).`;
+          toast('Titik lokasi terisi.');
+        },
+        (err) => {
+          setBusy(btn, false);
+          const message = err.code === err.PERMISSION_DENIED
+            ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser.'
+            : 'Lokasi tidak terbaca. Coba di tempat terbuka lalu ulangi.';
+          $('#geo-hint').textContent = message;
+          toast(message);
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+      );
+    });
+
+    /* ---------------- simpan cabang ---------------- */
+
+    $('#form-branch').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const name = $('#br-name').value.trim();
+      const address = $('#br-address').value.trim();
+      const latText = $('#br-lat').value.trim().replace(',', '.');
+      const lngText = $('#br-lng').value.trim().replace(',', '.');
+      const radius = Number($('#br-radius').value) || 100;
+      const isHeadOffice = $('#br-head').checked;
+      const editing = state.branches.find((b) => b.id === state.editingId) || null;
+
+      const msg = $('#branch-msg');
+      clearMessage(msg);
+
+      if (name.length < 2) {
+        showMessage(msg, 'Nama cabang belum diisi.', 'error');
+        $('#br-name').focus();
+        return;
+      }
+
+      if (!latText !== !lngText) {
+        showMessage(msg, 'Isi lintang dan bujur sekaligus, atau kosongkan keduanya.', 'error');
+        return;
+      }
+
+      const latitude = latText ? Number(latText) : null;
+      const longitude = lngText ? Number(lngText) : null;
+
+      if (latText && (Number.isNaN(latitude) || latitude < -90 || latitude > 90)) {
+        showMessage(msg, 'Lintang tidak valid. Contoh: -6.208763', 'error');
+        return;
+      }
+
+      if (lngText && (Number.isNaN(longitude) || longitude < -180 || longitude > 180)) {
+        showMessage(msg, 'Bujur tidak valid. Contoh: 106.845599', 'error');
+        return;
+      }
+
+      const btn = $('#btn-save');
+      setBusy(btn, true, 'Menyimpan…');
+
+      const result = await saveBranch({
+        id: state.editingId,
+        name,
+        address,
+        latitude,
+        longitude,
+        radius,
+        timezone: state.company?.timezone || 'Asia/Jakarta',
+        isHeadOffice,
+        isActive: editing ? editing.is_active : true,
+      });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      const moved = result.data?.assigned_employees ?? 0;
+      toast(
+        state.editingId ? 'Cabang diperbarui.'
+          : moved > 0 ? `${name} ditambahkan · ${moved} karyawan ditempatkan di sini.`
+            : `${name} ditambahkan.`,
+      );
+
+      resetForm();
+      await refresh();
+    });
+
+    /* ---------------- aksi daftar ---------------- */
+
+    $('#branch-list').addEventListener('click', async (event) => {
+      const editBtn = event.target.closest('[data-edit]');
+      const toggleBtn = event.target.closest('[data-toggle]');
+
+      if (editBtn) {
+        const branch = state.branches.find((b) => b.id === editBtn.dataset.edit);
+        if (branch) startEdit(branch);
+        return;
+      }
+
+      if (!toggleBtn) return;
+
+      const branch = state.branches.find((b) => b.id === toggleBtn.dataset.toggle);
+      if (!branch) return;
+
+      if (branch.is_active && !confirm(
+        `Nonaktifkan ${branch.name}? Karyawan di cabang ini harus dipindahkan dulu.`,
+      )) return;
+
+      setBusy(toggleBtn, true, 'Menyimpan…');
+
+      const result = await saveBranch({
+        id: branch.id,
+        name: branch.name,
+        address: branch.address || '',
+        latitude: branch.latitude,
+        longitude: branch.longitude,
+        radius: branch.geofence_radius_m || 100,
+        timezone: branch.timezone || 'Asia/Jakarta',
+        isHeadOffice: branch.is_head_office,
+        isActive: !branch.is_active,
+      });
+
+      setBusy(toggleBtn, false);
+
+      if (!result.ok) {
+        toast(result.message);
+        return;
+      }
+
+      toast(branch.is_active ? 'Cabang dinonaktifkan.' : 'Cabang diaktifkan kembali.');
+      await refresh();
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#branch-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-save').disabled = true;
+        return;
+      }
+
+      const role = session.employee?.role;
+      if (!['hr_admin', 'company_admin'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>
