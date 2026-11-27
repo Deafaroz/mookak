@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Lupa password · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="auth">
+    <header class="auth__head">
+      <a class="logo" href="index.html" aria-label="Absen">
+        <span class="logo__mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+            <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+            <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+            <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+            <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+          </svg>
+        </span>
+        <span class="logo__text">Absen</span>
+      </a>
+      <p class="auth__tagline">Kami kirim tautan untuk membuat password baru.</p>
+    </header>
+
+    <main class="auth__card">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <h1 class="auth__title">Lupa password</h1>
+      <p class="auth__sub">Masukkan email akunmu. Tautan pemulihan dikirim ke email itu.</p>
+
+      <form id="form-reset" novalidate>
+        <div class="field">
+          <label class="field__label" for="email">Email</label>
+          <input class="input" id="email" type="email" inputmode="email" autocomplete="email"
+                 placeholder="nama@perusahaan.com" required>
+        </div>
+
+        <p class="form-msg" id="msg" role="alert"></p>
+
+        <button class="btn btn--primary btn--block" type="submit" id="btn-submit">Kirim tautan</button>
+      </form>
+
+      <p class="hint">
+        Email tidak aktif? Minta admin membuat kode aktivasi baru untukmum.
+      </p>
+    </main>
+
+    <footer class="auth__foot">
+      Ingat password-mu? <a class="link" href="login.html">Kembali ke masuk</a>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { sendPasswordReset } from './assets/js/auth.js';
+    import { $, setBusy, showMessage, clearMessage, showDemoBanners } from './assets/js/ui.js';
+
+    showDemoBanners();
+
+    const form = $('#form-reset');
+    const msg = $('#msg');
+    const btn = $('#btn-submit');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearMessage(msg);
+
+      const email = $('#email').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        showMessage(msg, 'Email belum benar. Contoh: nama@perusahaan.com', 'error');
+        return;
+      }
+
+      setBusy(btn, true, 'Mengirim…');
+      let result;
+      try {
+        result = await sendPasswordReset(email);
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      // Pesan netral: tidak membocorkan apakah email itu terdaftar atau tidak.
+      showMessage(
+        msg,
+        `Kalau ${email} terdaftar, tautan pemulihan sudah dikirim. Periksa kotak masuk dan folder spam.`,
+        'ok'
+      );
+      if (!isConfigured) {
+        showMessage(msg, 'Mode tampilan — tautan belum benar-benar dikirim.', 'info');
+      }
+    });
+  </script>
+</body>
+</html>

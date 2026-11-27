@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="splash">
+    <span class="logo">
+      <span class="logo__mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+          <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+          <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+          <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+          <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+        </svg>
+      </span>
+      <span class="logo__text">Absen</span>
+    </span>
+    <div class="splash__bar" aria-hidden="true"></div>
+    <p class="splash__text" id="splash-text">Membuka aplikasi…</p>
+  </div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { getSession, landingForSession } from './assets/js/auth.js';
+    import { getClient } from './assets/js/supabase.js';
+
+    (async () => {
+      const label = document.getElementById('splash-text');
+
+      if (!isConfigured) {
+        location.replace('login.html');
+        return;
+      }
+
+      try {
+        const session = await getSession();
+        if (!session) {
+          location.replace('login.html');
+          return;
+        }
+
+        const db = await getClient();
+        const landing = await landingForSession(db, session);
+        if (landing.error) {
+          await db.auth.signOut();
+          location.replace('login.html?pesan=nonaktif');
+          return;
+        }
+        location.replace(landing.home);
+      } catch (err) {
+        console.error(err);
+        label.textContent = 'Gagal membuka aplikasi. Periksa koneksi lalu muat ulang.';
+      }
+    })();
+  </script>
+</body>
+</html>
