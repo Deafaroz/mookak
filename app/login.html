@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Masuk · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="auth">
+    <header class="auth__head">
+      <a class="logo" href="index.html" aria-label="Absen">
+        <span class="logo__mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+            <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+            <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+            <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+            <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+          </svg>
+        </span>
+        <span class="logo__text">Absen</span>
+      </a>
+      <p class="auth__tagline">Catat presensi, cuti, dan slip gaji.</p>
+    </header>
+
+    <main class="auth__card">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <h1 class="auth__title">Masuk ke akunmu</h1>
+      <p class="auth__sub">Gunakan email dan password yang terdaftar di Absen.</p>
+
+      <form id="form-login" novalidate>
+        <div class="field">
+          <label class="field__label" for="email">Email</label>
+          <div class="input-wrap input-wrap--icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2.5" y="5" width="19" height="14" rx="3"/>
+                <path d="m3.5 7.5 7.3 5.2a2 2 0 0 0 2.4 0l7.3-5.2"/>
+              </svg>
+            </span>
+            <input class="input" id="email" name="email" type="email" inputmode="email"
+                   autocomplete="username" placeholder="nama@perusahaan.id" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="password">Password</label>
+          <div class="input-wrap input-wrap--icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10.5" width="16" height="10" rx="3"/>
+                <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>
+                <path d="M12 14.5v2"/>
+              </svg>
+            </span>
+            <input class="input" id="password" name="password" type="password"
+                   autocomplete="current-password" placeholder="Masukkan password" required>
+            <button type="button" class="input-wrap__btn" data-toggle-password="password"
+                    aria-label="Tampilkan password" aria-pressed="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="check">
+            <input type="checkbox" id="tetap-masuk" checked>
+            <span>Tetap masuk</span>
+          </label>
+          <a class="link" href="lupa-sandi.html">Lupa password?</a>
+        </div>
+
+        <p class="form-msg" id="msg" role="alert"></p>
+
+        <button class="btn btn--primary btn--block" type="submit" id="btn-submit">Masuk</button>
+      </form>
+
+      <hr class="divider">
+      <p class="entry-label">Baru di Absen?</p>
+
+      <div class="entries">
+        <a class="entry" href="daftar.html">
+          <span class="entry__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8.5" cy="8" r="3.5"/>
+              <path d="M2.5 19.5c0-3 2.7-5 6-5 1.3 0 2.5.3 3.5.9"/>
+              <path d="M16.5 11.5a3 3 0 1 0 0 6"/>
+              <path d="M19.5 17.5 22 20l-2.5 2.5"/>
+            </svg>
+          </span>
+          <span class="entry__body">
+            <span class="entry__title">Aktivasi akun karyawan</span>
+            <span class="entry__sub">Punya kode 6 angka dari admin/HR</span>
+          </span>
+          <span class="entry__chev" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          </span>
+        </a>
+
+        <a class="entry" href="daftar-perusahaan.html">
+          <span class="entry__icon entry__icon--ok" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20.5V5.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15"/>
+              <path d="M14 10.5h4.5a1 1 0 0 1 1 1v9"/>
+              <path d="M2.5 20.5h19"/>
+              <path d="M7 8.5h4M7 12h4M7 15.5h4"/>
+            </svg>
+          </span>
+          <span class="entry__body">
+            <span class="entry__title">Daftarkan perusahaan baru</span>
+            <span class="entry__sub">Buat ruang kerja &amp; akun admin perusahaan</span>
+          </span>
+          <span class="entry__chev" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          </span>
+        </a>
+      </div>
+    </main>
+
+    <footer class="auth__foot">
+      <p class="auth__legal">© 2026 Absen · Sistem Absensi &amp; HR Multi-Tenant</p>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { signIn, getSession, landingForSession } from './assets/js/auth.js';
+    import { getClient } from './assets/js/supabase.js';
+    import {
+      $, toast, setBusy, showMessage, clearMessage,
+      bindPasswordToggles, showDemoBanners,
+    } from './assets/js/ui.js';
+
+    bindPasswordToggles();
+    showDemoBanners();
+
+    const form = $('#form-login');
+    const msg = $('#msg');
+    const btn = $('#btn-submit');
+    const emailInput = $('#email');
+    const remember = $('#tetap-masuk');
+
+    // "Tetap masuk": simpan email terakhir supaya tidak perlu mengetik ulang.
+    const REMEMBER_KEY = 'absen.email-terakhir';
+    try {
+      const saved = localStorage.getItem(REMEMBER_KEY);
+      if (saved) emailInput.value = saved;
+    } catch (err) { /* penyimpanan browser diblokir, abaikan */ }
+
+    function saveRememberedEmail() {
+      try {
+        if (remember.checked) localStorage.setItem(REMEMBER_KEY, emailInput.value.trim());
+        else localStorage.removeItem(REMEMBER_KEY);
+      } catch (err) { /* abaikan */ }
+    }
+
+    // Pesan dari halaman lain, mis. sesi berakhir atau akun nonaktif.
+    const params = new URLSearchParams(location.search);
+    if (params.get('pesan') === 'nonaktif') {
+      showMessage(msg, 'Akun ini tidak terhubung ke karyawan aktif. Hubungi admin.', 'error');
+    } else if (params.get('pesan') === 'offline') {
+      showMessage(msg, 'Tidak bisa menghubungi server. Periksa koneksi internet.', 'error');
+    }
+
+    // Sudah login? langsung ke halaman sesuai peran.
+    (async () => {
+      if (!isConfigured) return;
+      const session = await getSession();
+      if (!session) return;
+      const db = await getClient();
+      const landing = await landingForSession(db, session);
+      if (landing.home) location.replace(landing.home);
+    })();
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearMessage(msg);
+
+      const email = emailInput.value.trim();
+      const password = $('#password').value;
+
+      if (!email || !password) {
+        showMessage(msg, 'Isi email dan password dulu.', 'error');
+        return;
+      }
+
+      setBusy(btn, true, 'Memeriksa…');
+      let result;
+      try {
+        result = await signIn(email, password);
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      saveRememberedEmail();
+
+      if (result.demo) {
+        toast('Mode tampilan — masuk sebagai contoh.');
+        location.href = 'beranda.html?demo=1';
+        return;
+      }
+
+      location.replace(result.home);
+    });
+  </script>
+</body>
+</html>
