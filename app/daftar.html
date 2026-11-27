@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Aktivasi akun · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="auth">
+    <header class="auth__head">
+      <a class="logo" href="index.html" aria-label="Absen">
+        <span class="logo__mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+            <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+            <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+            <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+            <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+          </svg>
+        </span>
+        <span class="logo__text">Absen</span>
+      </a>
+      <p class="auth__tagline">Aktifkan akunmu dengan kode dari admin atau HR.</p>
+    </header>
+
+    <main class="auth__card">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <div class="steps" aria-label="Langkah aktivasi">
+        <div class="steps__item is-active" data-step="1">
+          <span class="steps__bar"></span><span class="steps__label">Kode</span>
+        </div>
+        <div class="steps__item" data-step="2">
+          <span class="steps__bar"></span><span class="steps__label">Akun</span>
+        </div>
+        <div class="steps__item" data-step="3">
+          <span class="steps__bar"></span><span class="steps__label">Sidik jari</span>
+        </div>
+      </div>
+
+      <h1 class="auth__title" id="step-title">Masukkan kode aktivasi</h1>
+      <p class="auth__sub" id="step-sub">6 angka yang dikirim admin lewat WhatsApp atau email.</p>
+
+      <!-- Langkah 1: kode -->
+      <section data-panel="1">
+        <div class="otp" id="otp" role="group" aria-label="Kode aktivasi 6 angka">
+          <input class="otp__box" inputmode="numeric" pattern="[0-9]*" maxlength="1"
+                 autocomplete="one-time-code" aria-label="Angka 1">
+          <input class="otp__box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Angka 2">
+          <input class="otp__box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Angka 3">
+          <input class="otp__box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Angka 4">
+          <input class="otp__box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Angka 5">
+          <input class="otp__box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Angka 6">
+        </div>
+
+        <p class="form-msg" id="msg-1" role="alert"></p>
+
+        <button class="btn btn--primary btn--block" type="button" id="btn-step-1">Lanjut</button>
+        <p class="hint">Belum punya kode? Hubungi admin atau HR perusahaanmu.</p>
+      </section>
+
+      <!-- Langkah 2: email & password -->
+      <section data-panel="2" hidden>
+        <div class="field">
+          <label class="field__label" for="email">Email</label>
+          <input class="input" id="email" type="email" inputmode="email" autocomplete="email"
+                 placeholder="nama@perusahaan.com">
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="password">Password</label>
+          <div class="input-wrap">
+            <input class="input" id="password" type="password" autocomplete="new-password"
+                   placeholder="Minimal 10 karakter">
+            <button type="button" class="input-wrap__btn" data-toggle-password="password"
+                    aria-label="Tampilkan password" aria-pressed="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <div class="pw" id="pw-meter" aria-hidden="true">
+            <div class="pw__bars">
+              <span class="pw__bar"></span><span class="pw__bar"></span><span class="pw__bar"></span>
+            </div>
+            <p class="pw__label">Minimal 10 karakter</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="password2">Ulangi password</label>
+          <input class="input" id="password2" type="password" autocomplete="new-password"
+                 placeholder="Ketik ulang password">
+        </div>
+
+        <p class="form-msg" id="msg-2" role="alert"></p>
+
+        <button class="btn btn--primary btn--block" type="button" id="btn-step-2">Buat akun</button>
+        <button class="btn btn--text btn--block" type="button" data-back="1">Kembali ke kode</button>
+      </section>
+
+      <!-- Langkah 3: sidik jari -->
+      <section data-panel="3" hidden>
+        <div class="bio">
+          <div class="bio__ring">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+              <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+              <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+              <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+              <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+            </svg>
+          </div>
+          <p class="bio__text">Daftarkan sidik jari atau Face ID di HP ini supaya kamu bisa absen.</p>
+        </div>
+
+        <p class="form-msg" id="msg-3" role="alert"></p>
+
+        <button class="btn btn--primary btn--block" type="button" id="btn-bio">
+          Daftarkan sidik jari / Face ID
+        </button>
+        <button class="btn btn--text btn--block" type="button" id="btn-skip">Lewati dulu</button>
+        <p class="hint">Bisa didaftarkan kapan saja dari halaman Profil.</p>
+      </section>
+    </main>
+
+    <footer class="auth__foot">
+      Sudah punya akun? <a class="link" href="login.html">Masuk</a><br>
+      <span style="font-size:13px">Punya perusahaan? <a class="link" href="daftar-perusahaan.html">Daftarkan perusahaan</a></span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { activateAccount } from './assets/js/auth.js';
+    import { registerFingerprint } from './assets/js/biometrik.js';
+    import {
+      $, $$, toast, setBusy, showMessage, clearMessage,
+      bindPasswordToggles, showDemoBanners, paintPasswordMeter,
+    } from './assets/js/ui.js';
+
+    const TITLES = {
+      1: ['Masukkan kode aktivasi', '6 angka yang dikirim admin lewat WhatsApp atau email.'],
+      2: ['Buat akunmu', 'Email dan password ini yang nanti kamu pakai untuk masuk.'],
+      3: ['Daftarkan sidik jari', 'Sekali saja, di HP yang kamu pakai untuk absen.'],
+    };
+
+    const state = { step: 1, code: '', email: '', password: '', employeeId: null };
+
+    const boxes = $$('.otp__box');
+    const otp = $('#otp');
+    const msg1 = $('#msg-1');
+    const msg2 = $('#msg-2');
+    const msg3 = $('#msg-3');
+    const pwMeter = $('#pw-meter');
+
+    bindPasswordToggles();
+    showDemoBanners();
+
+    /* ---------------- navigasi langkah ---------------- */
+
+    function go(step) {
+      state.step = step;
+
+      $$('[data-panel]').forEach((panel) => {
+        panel.hidden = Number(panel.dataset.panel) !== step;
+      });
+
+      $$('.steps__item').forEach((item) => {
+        const n = Number(item.dataset.step);
+        item.classList.toggle('is-active', n === step);
+        item.classList.toggle('is-done', n < step);
+      });
+
+      $('#step-title').textContent = TITLES[step][0];
+      $('#step-sub').textContent = TITLES[step][1];
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (step === 2) setTimeout(() => $('#email').focus(), 120);
+    }
+
+    function finish() {
+      location.href = 'beranda.html' + (isConfigured ? '' : '?demo=1');
+    }
+
+    /* ---------------- kotak kode 6 angka ---------------- */
+
+    boxes.forEach((box, index) => {
+      box.addEventListener('input', () => {
+        box.value = box.value.replace(/\D/g, '').slice(0, 1);
+        clearMessage(msg1);
+        otp.classList.remove('is-invalid');
+        if (box.value && index < boxes.length - 1) boxes[index + 1].focus();
+      });
+
+      box.addEventListener('keydown', (event) => {
+        if (event.key === 'Backspace' && !box.value && index > 0) {
+          event.preventDefault();
+          boxes[index - 1].value = '';
+          boxes[index - 1].focus();
+        }
+        if (event.key === 'ArrowLeft' && index > 0) boxes[index - 1].focus();
+        if (event.key === 'ArrowRight' && index < boxes.length - 1) boxes[index + 1].focus();
+      });
+
+      box.addEventListener('paste', (event) => {
+        const digits = (event.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+        if (!digits) return;
+        event.preventDefault();
+        digits.split('').forEach((digit, i) => {
+          if (boxes[i]) boxes[i].value = digit;
+        });
+        boxes[Math.min(digits.length, boxes.length - 1)].focus();
+      });
+    });
+
+    const readCode = () => boxes.map((box) => box.value).join('');
+
+    $('#btn-step-1').addEventListener('click', () => {
+      const code = readCode();
+      if (code.length !== 6) {
+        otp.classList.add('is-invalid', 'shake');
+        setTimeout(() => otp.classList.remove('shake'), 500);
+        showMessage(msg1, 'Kode terdiri dari 6 angka.', 'error');
+        return;
+      }
+      state.code = code;
+      clearMessage(msg1);
+      go(2);
+    });
+
+    /* ---------------- langkah 2 ---------------- */
+
+    $('#password').addEventListener('input', (event) => {
+      paintPasswordMeter(pwMeter, event.target.value);
+    });
+
+    $('#btn-step-2').addEventListener('click', async () => {
+      const email = $('#email').value.trim();
+      const password = $('#password').value;
+      const password2 = $('#password2').value;
+      const btn = $('#btn-step-2');
+
+      clearMessage(msg2);
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        showMessage(msg2, 'Email belum benar. Contoh: nama@perusahaan.com', 'error');
+        $('#email').focus();
+        return;
+      }
+      if (password.length < 10) {
+        showMessage(msg2, 'Password minimal 10 karakter.', 'error');
+        $('#password').focus();
+        return;
+      }
+      if (password !== password2) {
+        showMessage(msg2, 'Kedua password belum sama.', 'error');
+        $('#password2').focus();
+        return;
+      }
+
+      state.email = email;
+      state.password = password;
+
+      if (!isConfigured) {
+        toast('Mode tampilan — akun belum dibuat.');
+        go(3);
+        return;
+      }
+
+      setBusy(btn, true, 'Membuat akun…');
+      let result;
+      try {
+        result = await activateAccount({ code: state.code, email, password });
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        if (result.step === 1) {
+          showMessage(msg1, result.message, 'error');
+          otp.classList.add('is-invalid');
+          go(1);
+          boxes.forEach((box) => { box.value = ''; });
+          boxes[0].focus();
+        } else {
+          showMessage(msg2, result.message, 'error');
+        }
+        return;
+      }
+
+      state.employeeId = result.employeeId ?? null;
+      go(3);
+    });
+
+    $$('[data-back]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearMessage(msg2);
+        go(Number(btn.dataset.back));
+      });
+    });
+
+    /* ---------------- langkah 3 ---------------- */
+
+    $('#btn-bio').addEventListener('click', async () => {
+      const btn = $('#btn-bio');
+      clearMessage(msg3);
+
+      if (!isConfigured) {
+        toast('Mode tampilan — pendaftaran sidik jari dilewati.');
+        finish();
+        return;
+      }
+
+      setBusy(btn, true, 'Menunggu sidik jari…');
+      let result;
+      try {
+        result = await registerFingerprint(state.employeeId);
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        showMessage(msg3, result.message, 'error');
+        return;
+      }
+
+      showMessage(msg3, 'Sidik jari terdaftar. Mengarahkan ke beranda…', 'ok');
+      setTimeout(finish, 900);
+    });
+
+    $('#btn-skip').addEventListener('click', () => {
+      toast('Sidik jari bisa didaftarkan nanti dari Profil.');
+      finish();
+    });
+  </script>
+</body>
+</html>
