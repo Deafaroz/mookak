@@ -17,6 +17,7 @@ app/                          aplikasi web (buka index.html lewat server, bukan 
   atur-ulang-sandi.html       buat password baru
   beranda.html                halaman setelah login
   absen.html                  absen masuk/pulang (GPS + sidik jari)
+  profil.html                 data diri + daftar perangkat sidik jari
   cuti.html                   saldo cuti, ajukan cuti, batalkan
   lembur.html                 ajukan lembur, persetujuan, selesaikan upah
   persetujuan.html            persetujuan cuti untuk atasan dan HR
@@ -74,5 +75,4 @@ potongan kehadiran, koreksi absensi, cuti (saldo, pengajuan, persetujuan),
 dan lembur (pengajuan, persetujuan, penyelesaian upah).
 
 Berikutnya: rekap kehadiran dan unduh laporan, proses gaji satu periode,
-slip gaji, profil karyawan dan daftar ulang sidik jari, kunjungan lapangan,
-serta dasbor langganan.
+slip gaji, kunjungan lapangan, serta dasbor langganan.

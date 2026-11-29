@@ -28,6 +28,7 @@ Keterangan status:
 |---|---|---|
 | Profil perusahaan dan cabang | ✅ Selesai | Termasuk titik lokasi kantor dan radius absen. |
 | Daftar karyawan + kode aktivasi | ✅ Selesai | Tambah, ubah, nonaktifkan. |
+| Profil karyawan (data diri) | ✅ Selesai | `profil.html`: nomor karyawan, jabatan, peran, status, divisi, cabang, jam kerja, email, dan tanggal bergabung. |
 | Divisi dan atasan langsung | 🟡 Sebagian | Halamannya ada, tetapi **belum ada divisi yang dibuat** dan kedua karyawan sekarang belum punya divisi/atasan. Akibatnya pengajuan cuti dan lembur belum bisa disetujui siapa pun. |
 | Ubah divisi karyawan lama | 🔜 Belum | Karyawan yang sudah ada belum bisa dipindah divisi dari aplikasi. |
 
@@ -43,7 +44,7 @@ Keterangan status:
 | Fitur | Status | Keterangan |
 |---|---|---|
 | Absen masuk dan pulang (GPS) | 🟡 Sebagian | Halaman dan aturan lokasi sudah ada; **belum pernah dicoba di HP dengan akun asli**. |
-| Absen dengan sidik jari | 🟡 Sebagian | Memakai sidik jari HP (WebAuthn); pendaftaran ulang sidik jari dari halaman profil belum ada. |
+| Absen dengan sidik jari | 🟡 Sebagian | Memakai sidik jari HP (WebAuthn). Daftar ulang dan cabut perangkat ada di halaman Profil; **belum pernah dicoba di HP dengan akun asli**. |
 | Istirahat dihitung otomatis | ✅ Selesai | Menit kerja = pulang − masuk − istirahat shift, tanpa tombol istirahat. |
 | Koreksi absensi oleh HR | ✅ Selesai | Ubah status dan menit kerja bila karyawan lupa absen. |
 | Tutup hari absensi | ✅ Selesai | Absensi yang sudah ditutup tidak bisa diubah karyawan. |

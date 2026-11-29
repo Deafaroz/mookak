@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Profil · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <span class="logo logo--sm">
+        <span class="logo__mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+            <path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2"/>
+            <path d="M5.6 18.4a9 9 0 0 1 0-12.8"/>
+            <path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/>
+            <path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+          </svg>
+        </span>
+        <span class="logo__text">Absen</span>
+      </span>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Profil</p>
+        <h1 class="hero__title" id="profile-name">Memuat…</h1>
+        <p class="hero__text" id="profile-sub">Data kepegawaianmu di perusahaan ini.</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Data diri</h2>
+        <dl class="facts">
+          <div class="fact"><dt>Nomor karyawan</dt><dd id="f-no">—</dd></div>
+          <div class="fact"><dt>Jabatan</dt><dd id="f-position">—</dd></div>
+          <div class="fact"><dt>Peran</dt><dd id="f-role">—</dd></div>
+          <div class="fact"><dt>Status kerja</dt><dd id="f-status">—</dd></div>
+          <div class="fact"><dt>Divisi</dt><dd id="f-dept">—</dd></div>
+          <div class="fact"><dt>Cabang</dt><dd id="f-branch">—</dd></div>
+          <div class="fact"><dt>Jam kerja</dt><dd id="f-shift">—</dd></div>
+          <div class="fact"><dt>Perusahaan</dt><dd id="f-company">—</dd></div>
+          <div class="fact"><dt>Email</dt><dd id="f-email">—</dd></div>
+          <div class="fact"><dt>WhatsApp</dt><dd id="f-phone">—</dd></div>
+          <div class="fact"><dt>Bergabung</dt><dd id="f-joined">—</dd></div>
+        </dl>
+        <p class="hint" style="margin-top:10px">
+          Nama, jabatan, divisi, dan cabang hanya bisa diubah HR atau admin perusahaan.
+        </p>
+        <p class="form-msg" id="profile-msg" role="alert"></p>
+      </section>
+
+      <section class="card" id="device-card">
+        <h2 class="card__title">Sidik jari / Face ID</h2>
+        <p class="card__text" id="device-text">Memeriksa perangkat…</p>
+
+        <ul class="entries" id="device-list" hidden></ul>
+
+        <button class="btn btn--ghost btn--block" id="btn-register" type="button" hidden
+                style="margin-top:12px">Daftarkan perangkat ini</button>
+
+        <p class="form-msg" id="device-msg" role="alert"></p>
+
+        <p class="hint" style="margin-top:10px">
+          Absen memakai sidik jari perangkat yang terdaftar di sini. Cabut perangkat
+          yang sudah tidak kamu pakai, misalnya HP lama yang hilang atau dijual.
+        </p>
+      </section>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Menu utama"></nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { requireSession, signOut } from './assets/js/auth.js';
+    import { renderTabbar } from './assets/js/nav.js';
+    import {
+      $, toast, setBusy, showMessage, clearMessage, showDemoBanners,
+    } from './assets/js/ui.js';
+    import { getMyProfile, listMyCredentials, revokeMyCredential } from './assets/js/api.js';
+    import { isSupported, registerFingerprint } from './assets/js/biometrik.js';
+
+    renderTabbar('profil');
+    showDemoBanners();
+
+    const ROLE_TEXT = {
+      employee: 'Karyawan',
+      supervisor: 'Supervisor',
+      hr_admin: 'HR',
+      company_admin: 'Admin perusahaan',
+    };
+
+    const STATUS_TEXT = {
+      permanent: 'Karyawan tetap',
+      contract: 'Kontrak',
+      probation: 'Masa percobaan',
+      intern: 'Magang',
+      resigned: 'Sudah keluar',
+    };
+
+    const SCHEDULE_TEXT = {
+      regular: 'Jam kerja tetap',
+      shift: 'Kerja shift',
+    };
+
+    const state = { profile: null, credentials: [] };
+
+    const deviceLabel = () => {
+      const ua = navigator.userAgent;
+      const os = /Android/i.test(ua) ? 'Android'
+        : /iPhone|iPad|iPod/i.test(ua) ? 'iPhone/iPad'
+          : 'Komputer';
+      const browser = /Edg\//.test(ua) ? 'Edge'
+        : /Chrome\//.test(ua) ? 'Chrome'
+          : /Firefox\//.test(ua) ? 'Firefox'
+            : /Safari\//.test(ua) ? 'Safari'
+              : 'Browser';
+      return `${browser} · ${os}`;
+    };
+
+    const fmtDate = (value) => (value
+      ? new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric', month: 'short', year: 'numeric',
+      }).format(new Date(value))
+      : '—');
+
+    /* ---------------- data diri ---------------- */
+
+    function paintProfile() {
+      const p = state.profile;
+      if (!p) return;
+
+      $('#profile-name').textContent = p.full_name ?? 'Karyawan';
+      $('#profile-sub').textContent = p.is_attendee === false
+        ? 'Akun ini tidak ikut absensi harian.'
+        : 'Data kepegawaianmu di perusahaan ini.';
+
+      $('#f-no').textContent = p.employee_no || '—';
+      $('#f-position').textContent = p.position || '—';
+      $('#f-role').textContent = ROLE_TEXT[p.role] ?? p.role ?? '—';
+      $('#f-status').textContent = STATUS_TEXT[p.employment_status] ?? p.employment_status ?? '—';
+      $('#f-dept').textContent = p.department_name || 'Belum diatur';
+      $('#f-branch').textContent = p.branch_name || 'Belum diatur';
+      $('#f-shift').textContent = p.shift_name
+        ? `${p.shift_name} · ${SCHEDULE_TEXT[p.schedule_type] ?? 'Jam kerja'}`
+        : 'Belum diatur';
+      $('#f-company').textContent = p.company_name || '—';
+      $('#f-email').textContent = p.email || 'Belum diisi';
+      $('#f-phone').textContent = p.phone || 'Belum diisi';
+      $('#f-joined').textContent = fmtDate(p.joined_at);
+    }
+
+    /* ---------------- perangkat ---------------- */
+
+    function paintDevices() {
+      const list = $('#device-list');
+      const text = $('#device-text');
+      const regBtn = $('#btn-register');
+      const count = state.credentials.length;
+
+      list.innerHTML = '';
+
+      if (count === 0) {
+        list.hidden = true;
+        text.textContent = 'Belum ada perangkat terdaftar. Daftarkan satu perangkat '
+          + 'supaya absen bisa dipakai.';
+      } else {
+        list.hidden = false;
+        text.textContent = count === 1
+          ? 'Satu perangkat terdaftar untuk absen.'
+          : `${count} perangkat terdaftar untuk absen.`;
+
+        state.credentials.forEach((cred) => {
+          const item = document.createElement('li');
+          item.className = 'entry';
+          item.innerHTML =
+            '<div class="entry__body">'
+            + `<p class="entry__title">${escapeHtml(cred.device_label || 'Perangkat terdaftar')}</p>`
+            + `<p class="entry__sub">Terdaftar ${fmtDate(cred.created_at)}`
+            + ` · terakhir dipakai ${cred.last_used_at ? fmtDate(cred.last_used_at) : 'belum pernah'}</p>`
+            + '</div>'
+            + `<button class="btn btn--sm btn--ghost" type="button" data-revoke="${cred.id}">Cabut</button>`;
+          list.appendChild(item);
+        });
+      }
+
+      if (!isSupported()) {
+        text.textContent = 'HP atau browser ini belum mendukung sidik jari/Face ID. '
+          + 'Coba buka lewat Chrome atau Safari.';
+        regBtn.hidden = true;
+        return;
+      }
+
+      regBtn.hidden = false;
+      regBtn.textContent = count > 0 ? 'Daftarkan perangkat lain' : 'Daftarkan perangkat ini';
+    }
+
+    const escapeHtml = (value) => String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    async function loadDevices() {
+      const result = await listMyCredentials(state.profile.id);
+      state.credentials = result.ok ? result.data : [];
+      if (!result.ok) showMessage($('#device-msg'), result.message, 'error');
+      paintDevices();
+    }
+
+    /* ---------------- muat halaman ---------------- */
+
+    async function load() {
+      const result = await getMyProfile();
+      if (!result.ok) {
+        showMessage($('#profile-msg'), result.message, 'error');
+        $('#profile-name').textContent = 'Profil belum bisa dibuka';
+        return;
+      }
+
+      state.profile = result.data;
+      paintProfile();
+
+      if (state.profile.is_attendee === false) {
+        $('#device-card').hidden = true;
+        return;
+      }
+
+      await loadDevices();
+    }
+
+    /* ---------------- aksi ---------------- */
+
+    $('#btn-register').addEventListener('click', async () => {
+      const btn = $('#btn-register');
+      const msg = $('#device-msg');
+      clearMessage(msg);
+      setBusy(btn, true, 'Menunggu sidik jari…');
+
+      let result;
+      try {
+        result = await registerFingerprint(state.profile.id, deviceLabel());
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      showMessage(msg, 'Perangkat terdaftar. Absen sudah bisa dipakai dari HP ini.', 'ok');
+      await loadDevices();
+    });
+
+    $('#device-list').addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-revoke]');
+      if (!btn) return;
+
+      const credentialId = btn.dataset.revoke;
+      const device = state.credentials.find((c) => c.id === credentialId);
+      const label = device?.device_label || 'perangkat ini';
+
+      const last = state.credentials.length <= 1;
+      const question = last
+        ? `Cabut ${label}? Setelah dicabut, absen tidak bisa dipakai sampai kamu mendaftarkan perangkat lagi.`
+        : `Cabut ${label}? Perangkat itu tidak bisa dipakai absen lagi.`;
+
+      if (!window.confirm(question)) return;
+
+      const msg = $('#device-msg');
+      clearMessage(msg);
+      setBusy(btn, true, 'Mencabut…');
+
+      const result = await revokeMyCredential(credentialId);
+
+      if (!result.ok) {
+        setBusy(btn, false);
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast('Perangkat dicabut.');
+      await loadDevices();
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = 'login.html';
+        return;
+      }
+      await signOut('login.html');
+    });
+
+    (async () => {
+      if (!isConfigured) {
+        $('#profile-name').textContent = 'Mode tampilan';
+        $('#profile-sub').textContent = 'Hubungkan dulu ke database untuk melihat profil.';
+        $('#device-text').textContent = 'Belum tersambung ke database.';
+        return;
+      }
+
+      const session = await requireSession();
+      if (!session) return;                 // sedang dialihkan ke halaman masuk
+      await load();
+    })();
+  </script>
+</body>
+</html>
