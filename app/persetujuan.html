@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Persetujuan cuti · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="beranda.html" aria-label="Kembali ke beranda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow" id="hero-eyebrow">Atasan</p>
+        <h1 class="hero__title">Persetujuan cuti</h1>
+        <p class="hero__text" id="hero-text">Memuat pengajuan…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Yang perlu diketahui</h2>
+        <p class="card__text">
+          Menyetujui cuti akan memotong saldo cuti karyawan dan menandai hari-hari
+          cutinya di rekap absensi. Menolak akan mengembalikan saldo yang tadi ditahan.
+          Keduanya tercatat beserta catatanmu.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Menunggu keputusan</h2>
+        <div id="pending-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card" id="decided-card" hidden>
+        <h2 class="card__title">Sudah diputuskan</h2>
+        <div id="decided-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { requireSession, signOut } from './assets/js/auth.js';
+    import {
+      listLeaveRequests, listLeaveTypes, listEmployees, decideLeave,
+    } from './assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from './assets/js/ui.js';
+
+    const STATUS_TEXT = {
+      approved: 'Disetujui',
+      rejected: 'Ditolak',
+      cancelled: 'Dibatalkan',
+    };
+
+    const state = {
+      employee: null,
+      role: null,
+      types: [],
+      employees: [],
+      pending: [],
+      decided: [],
+    };
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const dateText = (iso) => {
+      if (!iso) return '—';
+      const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
+
+    const daysText = (value) => {
+      const n = Number(value ?? 0);
+      return Number.isInteger(n) ? `${n} hari` : `${n.toFixed(1)} hari`;
+    };
+
+    const typeName = (id) => state.types.find((t) => t.id === id)?.name ?? 'Cuti';
+    const employeeName = (id) => state.employees.find((e) => e.id === id)?.full_name ?? 'Karyawan';
+
+    const canDecide = (row) => row.approver_id === state.employee.id
+      || ['hr_admin', 'company_admin'].includes(state.role);
+
+    showDemoBanners();
+
+    /* ---------------- muat & gambar ---------------- */
+
+    async function refresh() {
+      const [types, employees, pending, all] = await Promise.all([
+        listLeaveTypes(),
+        listEmployees(),
+        listLeaveRequests({ pendingOnly: true }),
+        listLeaveRequests(),
+      ]);
+
+      state.types = types.ok ? types.data : [];
+      state.employees = employees.ok ? employees.data : [];
+      state.pending = pending.ok ? pending.data.filter(canDecide) : [];
+      state.decided = all.ok
+        ? all.data
+          .filter((row) => row.status !== 'pending' && canDecide(row))
+          .slice(0, 10)
+        : [];
+
+      paintHero();
+      paintPending();
+      paintDecided();
+    }
+
+    function paintHero() {
+      $('#hero-text').textContent = state.pending.length
+        ? `${state.pending.length} pengajuan menunggu keputusanmu.`
+        : 'Tidak ada pengajuan yang menunggu.';
+    }
+
+    function paintPending() {
+      if (!state.pending.length) {
+        $('#pending-list').innerHTML =
+          '<p class="empty">Tidak ada pengajuan yang menunggu. Semua sudah diputuskan.</p>';
+        return;
+      }
+
+      $('#pending-list').innerHTML = state.pending.map((row) => `
+        <div class="emp" data-row="${esc(row.id)}">
+          <div class="emp__avatar" aria-hidden="true">${esc(String(Math.round(Number(row.working_days))))}</div>
+          <div class="emp__body">
+            <div class="emp__name">
+              ${esc(employeeName(row.employee_id))}
+              <span class="badge badge--wait">${esc(typeName(row.leave_type_id))}</span>
+            </div>
+            <p class="emp__meta">
+              ${esc(dateText(row.start_date))} – ${esc(dateText(row.end_date))}
+              · ${esc(daysText(row.working_days))} kerja
+              · diajukan ${esc(dateText(row.submitted_at))}
+            </p>
+            ${row.reason ? `<p class="emp__meta">Alasan: ${esc(row.reason)}</p>` : ''}
+
+            <div class="field" style="margin-top:10px">
+              <label class="field__label" for="note-${esc(row.id)}">Catatan (wajib bila menolak)</label>
+              <input class="input" id="note-${esc(row.id)}" data-note="${esc(row.id)}"
+                     type="text" autocomplete="off" placeholder="Contoh: stok opname, mohon ganti tanggal">
+            </div>
+
+            <p class="form-msg" id="msg-${esc(row.id)}" role="alert"></p>
+
+            <div class="emp__actions">
+              <button class="btn btn--primary btn--sm" data-approve="${esc(row.id)}">Setujui</button>
+              <button class="btn btn--ghost btn--sm" data-reject="${esc(row.id)}">Tolak</button>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function paintDecided() {
+      if (!state.decided.length) {
+        $('#decided-card').hidden = true;
+        return;
+      }
+
+      $('#decided-card').hidden = false;
+      $('#decided-list').innerHTML = state.decided.map((row) => {
+        const badgeClass = row.status === 'approved' ? 'badge--ok' : 'badge--off';
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${row.status === 'approved' ? '✓' : '✕'}</div>
+            <div class="emp__body">
+              <div class="emp__name">
+                ${esc(employeeName(row.employee_id))}
+                <span class="badge ${badgeClass}">${esc(STATUS_TEXT[row.status] ?? row.status)}</span>
+              </div>
+              <p class="emp__meta">
+                ${esc(typeName(row.leave_type_id))}
+                · ${esc(dateText(row.start_date))} – ${esc(dateText(row.end_date))}
+                · ${esc(daysText(row.working_days))} kerja
+              </p>
+              ${row.decision_note ? `<p class="emp__meta">Catatan: ${esc(row.decision_note)}</p>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ---------------- keputusan ---------------- */
+
+    async function decide(rowId, approve, button) {
+      const row = state.pending.find((r) => r.id === rowId);
+      if (!row) return;
+
+      const note = $(`[data-note="${rowId}"]`)?.value.trim() ?? '';
+      const msg = $(`#msg-${rowId}`);
+      clearMessage(msg);
+
+      if (!approve && note.length < 3) {
+        showMessage(msg, 'Tulis alasan penolakan minimal 3 huruf.', 'error');
+        $(`[data-note="${rowId}"]`)?.focus();
+        return;
+      }
+
+      setBusy(button, true, approve ? 'Menyetujui…' : 'Menolak…');
+
+      const result = await decideLeave({ requestId: rowId, approve, note });
+
+      setBusy(button, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(approve
+        ? `Cuti ${employeeName(row.employee_id)} disetujui · sisa ${daysText(result.data?.remaining_days)}.`
+        : `Pengajuan ${employeeName(row.employee_id)} ditolak.`);
+
+      await refresh();
+    }
+
+    $('#pending-list').addEventListener('click', (event) => {
+      const approveBtn = event.target.closest('[data-approve]');
+      const rejectBtn = event.target.closest('[data-reject]');
+
+      if (approveBtn) {
+        decide(approveBtn.dataset.approve, true, approveBtn);
+        return;
+      }
+      if (rejectBtn) {
+        decide(rejectBtn.dataset.reject, false, rejectBtn);
+      }
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = 'login.html';
+        return;
+      }
+      await signOut('login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession();
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#pending-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        return;
+      }
+
+      state.employee = session.employee;
+      state.role = session.employee?.role ?? 'employee';
+
+      if (!['supervisor', 'hr_admin', 'company_admin'].includes(state.role)) {
+        location.replace('beranda.html');
+        return;
+      }
+
+      $('#hero-eyebrow').textContent = state.role === 'supervisor' ? 'Atasan' : 'HR';
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>

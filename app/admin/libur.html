@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Hari libur · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Admin</p>
+        <h1 class="hero__title">Hari libur</h1>
+        <p class="hero__text" id="hero-text">Memuat hari libur…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Kenapa perlu diisi?</h2>
+        <p class="card__text">
+          Tanggal yang tercatat libur tidak dihitung sebagai absen. Tanpa daftar ini,
+          semua karyawan akan tampil <strong>absen</strong> di tanggal libur nasional,
+          dan upah lembur di hari libur tidak bisa dihitung dengan tarif yang benar.
+        </p>
+        <p class="card__text" style="margin-top:10px">
+          Centang <strong>cuti bersama</strong> untuk libur yang mengikuti kebijakan
+          pemerintah. Sesuai aturan, cuti bersama <em>tidak</em> mengurangi cuti tahunan —
+          centang pilihan kedua hanya bila perusahaan memang memotongnya.
+        </p>
+      </section>
+
+      <section class="card" id="form-card">
+        <h2 class="card__title" id="form-title">Tambah hari libur</h2>
+
+        <form id="form-holiday" novalidate style="margin-top:14px">
+          <input type="hidden" id="hol-id">
+
+          <div class="field">
+            <label class="field__label" for="hol-date">Tanggal</label>
+            <input class="input" id="hol-date" type="date">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="hol-name">Nama hari libur</label>
+            <input class="input" id="hol-name" type="text"
+                   placeholder="Contoh: Hari Kemerdekaan RI">
+          </div>
+
+          <div class="field__row">
+            <label class="field__label" for="hol-joint">Cuti bersama</label>
+            <input type="checkbox" id="hol-joint" style="width:22px;height:22px">
+          </div>
+
+          <div class="field__row">
+            <label class="field__label" for="hol-reduce">Mengurangi cuti tahunan</label>
+            <input type="checkbox" id="hol-reduce" style="width:22px;height:22px">
+          </div>
+
+          <p class="form-msg" id="holiday-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save">
+            Simpan hari libur
+          </button>
+          <button class="btn btn--text btn--block" type="button" id="btn-cancel" hidden>
+            Batal ubah
+          </button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Daftar hari libur</h2>
+        <div id="holiday-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Sudah selesai?</h2>
+        <p class="card__text">
+          Hari libur hanya perlu diisi sekali untuk satu tahun. Perubahan tanggal
+          libur cukup diubah di baris yang sudah ada.
+        </p>
+        <a class="btn btn--primary btn--block" href="karyawan.html" style="margin-top:12px">
+          Kembali ke daftar karyawan
+        </a>
+        <a class="btn btn--ghost btn--block" href="jam-kerja.html" style="margin-top:8px">
+          Atur jam kerja
+        </a>
+        <a class="btn btn--ghost btn--block" href="gaji.html" style="margin-top:8px">
+          Atur gaji karyawan
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import { listHolidays, saveHoliday, deleteHoliday } from '../assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
+
+    const state = {
+      holidays: [],
+      role: null,
+      companyId: null,
+      editingId: null,
+    };
+
+    const canManage = () => ['hr_admin', 'company_admin'].includes(state.role);
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const todayIso = () => {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+
+    const dateText = (iso) => {
+      const d = new Date(`${iso}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      });
+    };
+
+    showDemoBanners();
+
+    /* ---------------- muat & gambar ---------------- */
+
+    async function refresh() {
+      const result = await listHolidays();
+
+      if (!result.ok) {
+        $('#holiday-list').innerHTML = `<p class="empty">${esc(result.message)}</p>`;
+        $('#hero-text').textContent = 'Daftar hari libur belum bisa dimuat.';
+        return;
+      }
+
+      state.holidays = result.data;
+
+      const thisYear = new Date().getFullYear();
+      const countThisYear = state.holidays.filter(
+        (h) => Number(String(h.holiday_date).slice(0, 4)) === thisYear,
+      ).length;
+
+      $('#hero-text').textContent = state.holidays.length
+        ? `${countThisYear} hari libur tercatat pada ${thisYear}.`
+        : 'Belum ada hari libur. Tambahkan satu di bawah.';
+
+      paint();
+    }
+
+    function paint() {
+      if (!state.holidays.length) {
+        $('#holiday-list').innerHTML =
+          '<p class="empty">Belum ada hari libur. Tambahkan satu di form atas.</p>';
+        return;
+      }
+
+      // Dikelompokkan per tahun supaya daftar tahun depan tetap terbaca.
+      const years = new Map();
+      state.holidays.forEach((holiday) => {
+        const year = String(holiday.holiday_date).slice(0, 4);
+        if (!years.has(year)) years.set(year, []);
+        years.get(year).push(holiday);
+      });
+
+      $('#holiday-list').innerHTML = [...years.entries()].map(([year, items]) => {
+        const rows = items.map((holiday) => {
+          const day = String(holiday.holiday_date).slice(8, 10);
+          const badges = [
+            holiday.is_joint_leave ? '<span class="badge badge--wait">Cuti bersama</span>' : '',
+            holiday.reduces_annual_leave ? '<span class="badge badge--off">Memotong cuti</span>' : '',
+          ].filter(Boolean).join(' ');
+
+          const actions = canManage() ? `
+            <div class="emp__actions">
+              <button class="btn btn--ghost btn--sm" data-edit="${esc(holiday.id)}">Ubah</button>
+              <button class="btn btn--text btn--sm" data-delete="${esc(holiday.id)}">Hapus</button>
+            </div>` : '';
+
+          return `
+            <div class="emp">
+              <div class="emp__avatar" aria-hidden="true">${esc(day)}</div>
+              <div class="emp__body">
+                <div class="emp__name">${esc(holiday.name)} ${badges}</div>
+                <p class="emp__meta">${esc(dateText(holiday.holiday_date))}</p>
+                ${actions}
+              </div>
+            </div>`;
+        }).join('');
+
+        return `<p class="hint" style="margin:14px 0 4px;font-weight:600">${esc(year)}</p>${rows}`;
+      }).join('');
+    }
+
+    /* ---------------- form ---------------- */
+
+    function resetForm() {
+      state.editingId = null;
+      $('#form-holiday').reset();
+      $('#hol-id').value = '';
+      $('#hol-date').value = todayIso();
+      $('#hol-joint').checked = false;
+      $('#hol-reduce').checked = false;
+      $('#form-title').textContent = 'Tambah hari libur';
+      $('#btn-save').textContent = 'Simpan hari libur';
+      $('#btn-cancel').hidden = true;
+      clearMessage($('#holiday-msg'));
+    }
+
+    function startEdit(holiday) {
+      state.editingId = holiday.id;
+      $('#hol-id').value = holiday.id;
+      $('#hol-date').value = String(holiday.holiday_date).slice(0, 10);
+      $('#hol-name').value = holiday.name || '';
+      $('#hol-joint').checked = Boolean(holiday.is_joint_leave);
+      $('#hol-reduce').checked = Boolean(holiday.reduces_annual_leave);
+      $('#form-title').textContent = 'Ubah hari libur';
+      $('#btn-save').textContent = 'Simpan perubahan';
+      $('#btn-cancel').hidden = false;
+      clearMessage($('#holiday-msg'));
+      $('#form-holiday').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#hol-name').focus();
+    }
+
+    $('#btn-cancel').addEventListener('click', resetForm);
+
+    $('#form-holiday').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const date = $('#hol-date').value;
+      const name = $('#hol-name').value.trim();
+      const isJointLeave = $('#hol-joint').checked;
+      const reducesAnnualLeave = $('#hol-reduce').checked;
+      const msg = $('#holiday-msg');
+      clearMessage(msg);
+
+      if (!date) {
+        showMessage(msg, 'Tanggal hari libur belum dipilih.', 'error');
+        $('#hol-date').focus();
+        return;
+      }
+      if (name.length < 2) {
+        showMessage(msg, 'Nama hari libur belum diisi.', 'error');
+        $('#hol-name').focus();
+        return;
+      }
+
+      const btn = $('#btn-save');
+      setBusy(btn, true, 'Menyimpan…');
+
+      const result = await saveHoliday({
+        id: state.editingId,
+        companyId: state.companyId,
+        date,
+        name,
+        isJointLeave,
+        reducesAnnualLeave,
+      });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(state.editingId ? `${name} diperbarui.` : `${name} ditambahkan.`);
+      resetForm();
+      await refresh();
+    });
+
+    /* ---------------- aksi daftar ---------------- */
+
+    $('#holiday-list').addEventListener('click', async (event) => {
+      const editBtn = event.target.closest('[data-edit]');
+      const deleteBtn = event.target.closest('[data-delete]');
+
+      if (editBtn) {
+        const holiday = state.holidays.find((h) => h.id === editBtn.dataset.edit);
+        if (holiday) startEdit(holiday);
+        return;
+      }
+
+      if (!deleteBtn) return;
+
+      const holiday = state.holidays.find((h) => h.id === deleteBtn.dataset.delete);
+      if (!holiday) return;
+
+      if (!confirm(`Hapus ${holiday.name} (${dateText(holiday.holiday_date)}) dari daftar libur?`)) return;
+
+      setBusy(deleteBtn, true, 'Menghapus…');
+      const result = await deleteHoliday(holiday.id);
+      setBusy(deleteBtn, false);
+
+      if (!result.ok) {
+        toast(result.message);
+        return;
+      }
+
+      toast('Hari libur dihapus.');
+      await refresh();
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#holiday-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-save').disabled = true;
+        return;
+      }
+
+      const role = session.employee?.role;
+      if (!['hr_admin', 'company_admin', 'supervisor'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      state.role = role;
+      state.companyId = session.employee?.company_id ?? null;
+
+      // Supervisor hanya melihat daftar; mengubahnya tugas HR/admin.
+      if (!canManage()) {
+        $('#form-card').hidden = true;
+      }
+
+      resetForm();
+      await refresh();
+    })();
+  </script>
+</body>
+</html>

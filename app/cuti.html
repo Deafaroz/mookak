@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Cuti · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="beranda.html" aria-label="Kembali ke beranda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow" id="year-text">Cuti</p>
+        <h1 class="hero__title" id="hero-title">Cuti</h1>
+        <p class="hero__text" id="hero-text">Memuat saldo cuti…</p>
+      </section>
+
+      <section class="card" id="balance-card">
+        <h2 class="card__title">Sisa cuti</h2>
+        <div id="balance-list">
+          <p class="empty">Memuat…</p>
+        </div>
+        <p class="hint" id="balance-hint" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Ajukan cuti</h2>
+        <p class="card__text">
+          Hari kerja dihitung otomatis — Sabtu, Minggu, dan hari libur tidak ikut
+          dihitung. Pengajuan dikirim ke atasan divisimu untuk disetujui.
+        </p>
+
+        <form id="form-leave" novalidate style="margin-top:14px">
+          <div class="field">
+            <label class="field__label" for="lv-type">Jenis cuti</label>
+            <select class="input" id="lv-type"></select>
+            <p class="hint" id="lv-type-hint"></p>
+          </div>
+
+          <div class="field__row">
+            <div class="field" style="flex:1">
+              <label class="field__label" for="lv-start">Mulai</label>
+              <input class="input" id="lv-start" type="date">
+            </div>
+            <div class="field" style="flex:1">
+              <label class="field__label" for="lv-end">Selesai</label>
+              <input class="input" id="lv-end" type="date">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="lv-reason">Alasan</label>
+            <input class="input" id="lv-reason" type="text" autocomplete="off"
+                   placeholder="Contoh: keperluan keluarga">
+          </div>
+
+          <p class="form-msg" id="leave-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-submit">
+            Kirim pengajuan
+          </button>
+        </form>
+      </section>
+
+      <section class="card" id="approval-card" hidden>
+        <h2 class="card__title">Menunggu persetujuanmu</h2>
+        <p class="card__text" id="approval-text">—</p>
+        <a class="btn btn--ghost btn--block" href="persetujuan.html" style="margin-top:12px">
+          Buka daftar persetujuan
+        </a>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Pengajuan saya</h2>
+        <div id="request-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Menu utama"></nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { requireSession, signOut } from './assets/js/auth.js';
+    import { renderTabbar } from './assets/js/nav.js';
+    import {
+      listLeaveTypes, listLeaveBalances, listLeaveRequests, submitLeave, cancelLeave,
+    } from './assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from './assets/js/ui.js';
+
+    const STATUS_TEXT = {
+      draft: 'Draf',
+      pending: 'Menunggu persetujuan',
+      approved: 'Disetujui',
+      rejected: 'Ditolak',
+      cancelled: 'Dibatalkan',
+    };
+
+    const STATUS_CLASS = {
+      draft: 'badge--off',
+      pending: 'badge--wait',
+      approved: 'badge--ok',
+      rejected: 'badge--off',
+      cancelled: 'badge--off',
+    };
+
+    const state = {
+      employee: null,
+      role: null,
+      year: new Date().getFullYear(),
+      types: [],
+      balances: [],
+      requests: [],
+      pendingCount: 0,
+    };
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const todayIso = () => {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+
+    const dateText = (iso) => {
+      if (!iso) return '—';
+      const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
+
+    const typeName = (id) => state.types.find((t) => t.id === id)?.name ?? 'Cuti';
+
+    const daysText = (value) => {
+      const n = Number(value ?? 0);
+      return Number.isInteger(n) ? `${n} hari` : `${n.toFixed(1)} hari`;
+    };
+
+    renderTabbar('cuti');
+    showDemoBanners();
+
+    /* ---------------- muat & gambar ---------------- */
+
+    async function refresh() {
+      const [types, balances, requests, pending] = await Promise.all([
+        listLeaveTypes(),
+        listLeaveBalances(state.employee.id, state.year),
+        listLeaveRequests({ employeeId: state.employee.id }),
+        listLeaveRequests({ pendingOnly: true }),
+      ]);
+
+      state.types = types.ok ? types.data : [];
+      state.balances = balances.ok ? balances.data : [];
+      state.requests = requests.ok ? requests.data : [];
+
+      const approvable = pending.ok
+        ? pending.data.filter((row) => row.approver_id === state.employee.id
+          || ['hr_admin', 'company_admin'].includes(state.role))
+        : [];
+
+      state.pendingCount = approvable.length;
+
+      paintBalances();
+      paintSelect();
+      paintRequests();
+      paintApproval();
+      paintHero();
+    }
+
+    function paintHero() {
+      const annual = state.types.find((t) => t.code === 'annual')
+        ?? state.types.find((t) => t.deducts_balance);
+
+      const balance = annual ? state.balances.find((b) => b.leave_type_id === annual.id) : null;
+
+      $('#year-text').textContent = `Cuti · ${state.year}`;
+      $('#hero-text').textContent = balance
+        ? `Sisa ${annual.name.toLowerCase()}: ${daysText(balance.remaining_days)}.`
+        : 'Pengajuan cuti dikirim ke atasan divisimu untuk disetujui.';
+    }
+
+    function paintBalances() {
+      const deducting = state.types.filter((t) => t.deducts_balance);
+
+      if (!deducting.length) {
+        $('#balance-list').innerHTML = '<p class="empty">Belum ada jenis cuti berjalan.</p>';
+        return;
+      }
+
+      $('#balance-list').innerHTML = deducting.map((type) => {
+        const balance = state.balances.find((b) => b.leave_type_id === type.id);
+
+        if (!balance) {
+          return `
+            <div class="emp">
+              <div class="emp__avatar" aria-hidden="true">${esc((type.name || '?').slice(0, 2).toUpperCase())}</div>
+              <div class="emp__body">
+                <div class="emp__name">${esc(type.name)}</div>
+                <p class="emp__meta">Saldo dibuat otomatis saat pengajuan pertama tahun ini.</p>
+              </div>
+            </div>`;
+        }
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(String(Math.round(Number(balance.remaining_days))))}</div>
+            <div class="emp__body">
+              <div class="emp__name">
+                ${esc(type.name)}
+                <span class="badge badge--ok">${esc(daysText(balance.remaining_days))} tersisa</span>
+              </div>
+              <p class="emp__meta">
+                hak ${esc(daysText(balance.entitled_days))}
+                · terpakai ${esc(daysText(balance.used_days))}
+                · menunggu ${esc(daysText(balance.pending_days))}
+              </p>
+            </div>
+          </div>`;
+      }).join('');
+
+      const hint = $('#balance-hint');
+      const hasRow = deducting.some((t) => state.balances.some((b) => b.leave_type_id === t.id));
+      hint.hidden = hasRow;
+      hint.textContent = 'Saldo muncul setelah pengajuan cuti pertama pada tahun ini.';
+    }
+
+    function paintSelect() {
+      const select = $('#lv-type');
+      const previous = select.value;
+
+      select.innerHTML = state.types.map((type) =>
+        `<option value="${esc(type.id)}">${esc(type.name)}</option>`,
+      ).join('');
+
+      if (previous && state.types.some((t) => t.id === previous)) select.value = previous;
+      paintTypeHint();
+    }
+
+    function paintTypeHint() {
+      const type = state.types.find((t) => t.id === $('#lv-type').value);
+      const hint = $('#lv-type-hint');
+      if (!type) {
+        hint.textContent = '';
+        return;
+      }
+
+      const parts = [];
+      if (!type.deducts_balance) parts.push('tidak memotong saldo cuti tahunan');
+      if (type.requires_document) parts.push('wajib surat pendukung — serahkan ke HR');
+      if (type.max_days_per_request) parts.push(`maksimal ${type.max_days_per_request} hari sekali ajukan`);
+      hint.textContent = parts.length ? `${parts.join(' · ')}.` : '';
+    }
+
+    function paintRequests() {
+      if (!state.requests.length) {
+        $('#request-list').innerHTML =
+          '<p class="empty">Belum ada pengajuan cuti.</p>';
+        return;
+      }
+
+      $('#request-list').innerHTML = state.requests.map((row) => {
+        const badgeClass = STATUS_CLASS[row.status] ?? 'badge--off';
+        const cancel = row.status === 'pending' ? `
+          <div class="emp__actions">
+            <button class="btn btn--text btn--sm" data-cancel="${esc(row.id)}">Batalkan</button>
+          </div>` : '';
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(String(Math.round(Number(row.working_days))))}</div>
+            <div class="emp__body">
+              <div class="emp__name">
+                ${esc(typeName(row.leave_type_id))}
+                <span class="badge ${badgeClass}">${esc(STATUS_TEXT[row.status] ?? row.status)}</span>
+              </div>
+              <p class="emp__meta">
+                ${esc(dateText(row.start_date))} – ${esc(dateText(row.end_date))}
+                · ${esc(daysText(row.working_days))} kerja
+              </p>
+              ${row.reason ? `<p class="emp__meta">${esc(row.reason)}</p>` : ''}
+              ${row.decision_note ? `<p class="emp__meta">Catatan atasan: ${esc(row.decision_note)}</p>` : ''}
+              ${cancel}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function paintApproval() {
+      if (!state.pendingCount) {
+        $('#approval-card').hidden = true;
+        return;
+      }
+
+      $('#approval-card').hidden = false;
+      $('#approval-text').textContent =
+        `Ada ${state.pendingCount} pengajuan cuti yang menunggu keputusanmu.`;
+    }
+
+    /* ---------------- form ---------------- */
+
+    $('#lv-type').addEventListener('change', paintTypeHint);
+
+    $('#form-leave').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const leaveTypeId = $('#lv-type').value;
+      const startDate = $('#lv-start').value;
+      const endDate = $('#lv-end').value || startDate;
+      const reason = $('#lv-reason').value.trim();
+      const msg = $('#leave-msg');
+      clearMessage(msg);
+
+      if (!leaveTypeId) {
+        showMessage(msg, 'Pilih jenis cuti lebih dulu.', 'error');
+        return;
+      }
+      if (!startDate) {
+        showMessage(msg, 'Tanggal mulai belum diisi.', 'error');
+        $('#lv-start').focus();
+        return;
+      }
+      if (endDate < startDate) {
+        showMessage(msg, 'Tanggal selesai tidak boleh sebelum tanggal mulai.', 'error');
+        $('#lv-end').focus();
+        return;
+      }
+
+      const btn = $('#btn-submit');
+      setBusy(btn, true, 'Mengirim…');
+
+      const result = await submitLeave({ leaveTypeId, startDate, endDate, reason });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(`Pengajuan terkirim · ${daysText(result.data?.working_days)} kerja.`);
+
+      $('#form-leave').reset();
+      $('#lv-start').value = '';
+      $('#lv-end').value = '';
+      paintSelect();
+
+      await refresh();
+    });
+
+    /* ---------------- batal ---------------- */
+
+    $('#request-list').addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-cancel]');
+      if (!btn) return;
+
+      if (!confirm('Batalkan pengajuan cuti ini? Saldo yang ditahan akan dikembalikan.')) return;
+
+      setBusy(btn, true, 'Membatalkan…');
+      const result = await cancelLeave(btn.dataset.cancel);
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        toast(result.message);
+        return;
+      }
+
+      toast('Pengajuan dibatalkan.');
+      await refresh();
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = 'login.html';
+        return;
+      }
+      await signOut('login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession();
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#balance-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-submit').disabled = true;
+        return;
+      }
+
+      state.employee = session.employee;
+      state.role = session.employee?.role ?? 'employee';
+
+      $('#lv-start').value = todayIso();
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>
