@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Jam kerja · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Admin</p>
+        <h1 class="hero__title">Jam kerja</h1>
+        <p class="hero__text" id="hero-text">Memuat jam kerja…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Template siap pakai</h2>
+        <p class="card__text">
+          Setiap perusahaan baru otomatis punya empat template: <strong>Reguler</strong>
+          (Senin–Jumat 08.00–17.00), <strong>Shift Pagi</strong> (07.00–15.00),
+          <strong>Shift Siang</strong> (15.00–23.00), dan <strong>Shift Malam</strong>
+          (23.00–07.00).
+        </p>
+        <p class="card__text" style="margin-top:10px">
+          Jam, hari kerja, dan toleransi terlambat boleh diubah sesuai sistem perusahaan.
+          Template tidak bisa dihapus permanen — cukup dinonaktifkan, supaya riwayat absensi
+          karyawan tetap utuh.
+        </p>
+        <button class="btn btn--ghost btn--block" type="button" id="btn-seed" style="margin-top:12px">
+          Tambahkan template bawaan yang hilang
+        </button>
+      </section>
+
+      <section class="card" id="form-card">
+        <h2 class="card__title" id="form-title">Tambah jam kerja</h2>
+        <p class="card__text">
+          Buat pola jam baru bila perusahaan punya shift khusus, misalnya shift gudang
+          atau jaga malam akhir pekan.
+        </p>
+
+        <form id="form-shift" novalidate style="margin-top:14px">
+          <input type="hidden" id="sh-id">
+
+          <div class="field">
+            <label class="field__label" for="sh-name">Nama jam kerja</label>
+            <input class="input" id="sh-name" type="text" placeholder="Contoh: Shift Gudang">
+          </div>
+
+          <div class="field__row">
+            <div class="field" style="flex:1">
+              <label class="field__label" for="sh-start">Jam mulai</label>
+              <input class="input" id="sh-start" type="time" value="08:00">
+            </div>
+            <div class="field" style="flex:1">
+              <label class="field__label" for="sh-end">Jam selesai</label>
+              <input class="input" id="sh-end" type="time" value="17:00">
+            </div>
+          </div>
+          <p class="hint" id="sh-cross">
+            Jika jam selesai lebih awal dari jam mulai, dianggap shift lintas hari
+            (misalnya 23.00–07.00).
+          </p>
+
+          <div class="field__row">
+            <div class="field" style="flex:1">
+              <label class="field__label" for="sh-break">Istirahat (menit)</label>
+              <input class="input" id="sh-break" type="number" inputmode="numeric" min="0" max="240" value="60">
+            </div>
+            <div class="field" style="flex:1">
+              <label class="field__label" for="sh-late">Toleransi terlambat</label>
+              <input class="input" id="sh-late" type="number" inputmode="numeric" min="0" max="120" value="10">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label">Hari kerja</label>
+            <div id="sh-days" style="display:flex;flex-wrap:wrap;gap:6px 14px">
+              <label><input type="checkbox" data-day="1" checked> Senin</label>
+              <label><input type="checkbox" data-day="2" checked> Selasa</label>
+              <label><input type="checkbox" data-day="3" checked> Rabu</label>
+              <label><input type="checkbox" data-day="4" checked> Kamis</label>
+              <label><input type="checkbox" data-day="5" checked> Jumat</label>
+              <label><input type="checkbox" data-day="6"> Sabtu</label>
+              <label><input type="checkbox" data-day="7"> Minggu</label>
+            </div>
+          </div>
+
+          <div class="field" id="sh-branch-field">
+            <label class="field__label" for="sh-branch">Berlaku di cabang</label>
+            <select class="input" id="sh-branch"></select>
+            <p class="hint">Kosongkan untuk semua cabang.</p>
+          </div>
+
+          <div class="field__row">
+            <label class="field__label" for="sh-default">Jadikan jam kerja default</label>
+            <input type="checkbox" id="sh-default" style="width:22px;height:22px">
+          </div>
+
+          <div class="field__row">
+            <label class="field__label" for="sh-active">Aktif</label>
+            <input type="checkbox" id="sh-active" checked style="width:22px;height:22px">
+          </div>
+
+          <p class="form-msg" id="shift-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save">Simpan jam kerja</button>
+          <button class="btn btn--text btn--block" type="button" id="btn-cancel" hidden>Batal ubah</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Daftar jam kerja</h2>
+        <div id="shift-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Sudah selesai?</h2>
+        <p class="card__text">
+          Pilih jam kerja saat menambah karyawan, atau ubah belakangan dari daftar
+          karyawan — termasuk oleh supervisor untuk timnya.
+        </p>
+        <a class="btn btn--primary btn--block" href="karyawan.html" style="margin-top:12px">
+          Kembali ke daftar karyawan
+        </a>
+        <a class="btn btn--ghost btn--block" href="jadwal.html" style="margin-top:8px">
+          Atur jadwal shift per tanggal
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import { listShifts, listBranches, saveShift, seedShiftTemplates } from '../assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
+
+    const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+    const state = {
+      shifts: [],
+      branches: [],
+      role: null,
+      editingId: null,
+    };
+
+    const canManage = () => ['hr_admin', 'company_admin'].includes(state.role);
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const timeText = (value) => String(value ?? '').slice(0, 5).replace(':', '.');
+
+    const daysText = (days) => {
+      const list = (days ?? []).map(Number).sort((a, b) => a - b);
+      if (!list.length) return 'hari kerja belum diatur';
+      return list.map((d) => DAYS[d - 1] ?? d).join(', ');
+    };
+
+    const shiftSpan = (shift) => {
+      const same = String(shift.start_time) > String(shift.end_time);
+      return `${timeText(shift.start_time)}–${timeText(shift.end_time)}${same ? ' (besok)' : ''}`;
+    };
+
+    showDemoBanners();
+
+    /* ---------------- muat data ---------------- */
+
+    async function refresh() {
+      const [shifts, branches] = await Promise.all([listShifts(), listBranches()]);
+
+      if (!shifts.ok) {
+        $('#shift-list').innerHTML = `<p class="empty">${esc(shifts.message)}</p>`;
+        $('#hero-text').textContent = 'Daftar jam kerja belum bisa dimuat.';
+        return;
+      }
+
+      state.shifts = shifts.data;
+      state.branches = branches.ok ? branches.data.filter((b) => b.is_active) : [];
+
+      paint();
+      paintBranches();
+    }
+
+    function paint() {
+      const active = state.shifts.filter((s) => s.is_active);
+      const fallback = active.find((s) => s.is_default);
+
+      $('#hero-text').textContent = active.length
+        ? `${active.length} jam kerja aktif${fallback ? ` · default ${fallback.name}` : ''}.`
+        : 'Belum ada jam kerja. Tambahkan satu di bawah.';
+
+      if (!state.shifts.length) {
+        $('#shift-list').innerHTML =
+          '<p class="empty">Belum ada jam kerja. Tambahkan satu di form atas.</p>';
+        return;
+      }
+
+      const branchName = new Map(state.branches.map((b) => [b.id, b.name]));
+
+      $('#shift-list').innerHTML = state.shifts.map((shift) => {
+        const badge = shift.is_active
+          ? '<span class="badge badge--ok">Aktif</span>'
+          : '<span class="badge badge--off">Nonaktif</span>';
+        const def = shift.is_default
+          ? ' <span class="badge badge--wait">Default</span>'
+          : '';
+
+        const meta = [
+          shiftSpan(shift),
+          `istirahat ${shift.break_minutes} menit`,
+          `toleransi ${shift.late_tolerance_minutes} menit`,
+          daysText(shift.work_days),
+          shift.branch_id ? (branchName.get(shift.branch_id) ?? 'cabang tertentu') : 'semua cabang',
+        ].map(esc).join(' · ');
+
+        const actions = canManage() ? `
+          <div class="emp__actions">
+            <button class="btn btn--ghost btn--sm" data-edit="${esc(shift.id)}">Ubah</button>
+            <button class="btn btn--text btn--sm" data-toggle="${esc(shift.id)}">
+              ${shift.is_active ? 'Nonaktifkan' : 'Aktifkan kembali'}
+            </button>
+          </div>` : '';
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(shift.code || shift.name.slice(0, 2))}</div>
+            <div class="emp__body">
+              <div class="emp__name">${esc(shift.name)} ${badge}${def}</div>
+              <p class="emp__meta">${meta}</p>
+              ${actions}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function paintBranches() {
+      const select = $('#sh-branch');
+      const previous = select.value;
+
+      select.innerHTML = '<option value="">Semua cabang</option>' + state.branches.map((b) =>
+        `<option value="${esc(b.id)}">${esc(b.name)}</option>`,
+      ).join('');
+
+      if (previous && state.branches.some((b) => b.id === previous)) select.value = previous;
+    }
+
+    /* ---------------- form ---------------- */
+
+    function setDays(days) {
+      const list = (days ?? []).map(Number);
+      document.querySelectorAll('#sh-days input[type="checkbox"]').forEach((box) => {
+        box.checked = list.includes(Number(box.dataset.day));
+      });
+    }
+
+    function getDays() {
+      return [...document.querySelectorAll('#sh-days input[type="checkbox"]')]
+        .filter((box) => box.checked)
+        .map((box) => Number(box.dataset.day));
+    }
+
+    function resetForm() {
+      state.editingId = null;
+      $('#form-shift').reset();
+      $('#sh-id').value = '';
+      $('#sh-start').value = '08:00';
+      $('#sh-end').value = '17:00';
+      $('#sh-break').value = '60';
+      $('#sh-late').value = '10';
+      setDays([1, 2, 3, 4, 5]);
+      $('#sh-default').checked = false;
+      $('#sh-active').checked = true;
+      $('#form-title').textContent = 'Tambah jam kerja';
+      $('#btn-save').textContent = 'Simpan jam kerja';
+      $('#btn-cancel').hidden = true;
+      clearMessage($('#shift-msg'));
+      paintBranches();
+    }
+
+    function startEdit(shift) {
+      state.editingId = shift.id;
+      $('#sh-id').value = shift.id;
+      $('#sh-name').value = shift.name || '';
+      $('#sh-start').value = String(shift.start_time || '08:00').slice(0, 5);
+      $('#sh-end').value = String(shift.end_time || '17:00').slice(0, 5);
+      $('#sh-break').value = String(shift.break_minutes ?? 60);
+      $('#sh-late').value = String(shift.late_tolerance_minutes ?? 10);
+      setDays(shift.work_days);
+      paintBranches();
+      $('#sh-branch').value = shift.branch_id || '';
+      $('#sh-default').checked = Boolean(shift.is_default);
+      $('#sh-active').checked = Boolean(shift.is_active);
+      $('#form-title').textContent = 'Ubah jam kerja';
+      $('#btn-save').textContent = 'Simpan perubahan';
+      $('#btn-cancel').hidden = false;
+      clearMessage($('#shift-msg'));
+      $('#form-shift').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#sh-name').focus();
+    }
+
+    $('#btn-cancel').addEventListener('click', resetForm);
+
+    $('#form-shift').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const name = $('#sh-name').value.trim();
+      const startTime = $('#sh-start').value;
+      const endTime = $('#sh-end').value;
+      const breakMinutes = Number($('#sh-break').value);
+      const lateToleranceMinutes = Number($('#sh-late').value);
+      const workDays = getDays();
+      const branchId = $('#sh-branch').value || null;
+      const isDefault = $('#sh-default').checked;
+      const isActive = $('#sh-active').checked;
+
+      const msg = $('#shift-msg');
+      clearMessage(msg);
+
+      if (name.length < 2) {
+        showMessage(msg, 'Nama jam kerja belum diisi.', 'error');
+        $('#sh-name').focus();
+        return;
+      }
+      if (!startTime || !endTime) {
+        showMessage(msg, 'Jam mulai dan jam selesai harus diisi.', 'error');
+        return;
+      }
+      if (startTime === endTime) {
+        showMessage(msg, 'Jam mulai dan jam selesai tidak boleh sama.', 'error');
+        return;
+      }
+      if (!workDays.length) {
+        showMessage(msg, 'Pilih minimal satu hari kerja.', 'error');
+        return;
+      }
+      if (!Number.isFinite(breakMinutes) || breakMinutes < 0 || breakMinutes > 240) {
+        showMessage(msg, 'Istirahat harus antara 0 dan 240 menit.', 'error');
+        return;
+      }
+      if (!Number.isFinite(lateToleranceMinutes) || lateToleranceMinutes < 0 || lateToleranceMinutes > 120) {
+        showMessage(msg, 'Toleransi terlambat harus antara 0 dan 120 menit.', 'error');
+        return;
+      }
+      if (!isActive && isDefault) {
+        showMessage(msg, 'Jam kerja yang nonaktif tidak bisa menjadi default.', 'error');
+        return;
+      }
+
+      const btn = $('#btn-save');
+      setBusy(btn, true, 'Menyimpan…');
+
+      const result = await saveShift({
+        id: state.editingId,
+        name,
+        startTime,
+        endTime,
+        breakMinutes,
+        lateToleranceMinutes,
+        workDays,
+        branchId,
+        isDefault,
+        isActive,
+      });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      const moved = result.data?.moved_employees ?? 0;
+      toast(
+        state.editingId
+          ? (moved > 0 ? `${name} diperbarui · ${moved} karyawan dipindahkan ke jam kerja lain.`
+            : `${name} diperbarui.`)
+          : `${name} ditambahkan.`,
+      );
+
+      resetForm();
+      await refresh();
+    });
+
+    /* ---------------- aksi daftar ---------------- */
+
+    $('#shift-list').addEventListener('click', async (event) => {
+      const editBtn = event.target.closest('[data-edit]');
+      const toggleBtn = event.target.closest('[data-toggle]');
+
+      if (editBtn) {
+        const shift = state.shifts.find((s) => s.id === editBtn.dataset.edit);
+        if (shift) startEdit(shift);
+        return;
+      }
+
+      if (!toggleBtn) return;
+
+      const shift = state.shifts.find((s) => s.id === toggleBtn.dataset.toggle);
+      if (!shift) return;
+
+      if (shift.is_active && !confirm(
+        `Nonaktifkan ${shift.name}? Karyawan yang memakainya dipindahkan ke jam kerja aktif lain.`,
+      )) return;
+
+      setBusy(toggleBtn, true, 'Menyimpan…');
+
+      const result = await saveShift({
+        id: shift.id,
+        name: shift.name,
+        startTime: String(shift.start_time).slice(0, 5),
+        endTime: String(shift.end_time).slice(0, 5),
+        breakMinutes: shift.break_minutes,
+        lateToleranceMinutes: shift.late_tolerance_minutes,
+        workDays: shift.work_days ?? [1, 2, 3, 4, 5],
+        branchId: shift.branch_id,
+        isDefault: shift.is_active ? false : shift.is_default,
+        isActive: !shift.is_active,
+      });
+
+      setBusy(toggleBtn, false);
+
+      if (!result.ok) {
+        toast(result.message);
+        return;
+      }
+
+      toast(shift.is_active ? 'Jam kerja dinonaktifkan.' : 'Jam kerja diaktifkan kembali.');
+      await refresh();
+    });
+
+    $('#btn-seed').addEventListener('click', async (event) => {
+      const btn = event.currentTarget;
+      setBusy(btn, true, 'Menyiapkan…');
+      const result = await seedShiftTemplates();
+      setBusy(btn, false);
+
+      toast(result.ok
+        ? 'Template bawaan sudah dicek dan ditambahkan bila belum ada.'
+        : result.message);
+
+      if (result.ok) await refresh();
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#shift-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-save').disabled = true;
+        return;
+      }
+
+      const role = session.employee?.role;
+      if (!['hr_admin', 'company_admin', 'supervisor'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      state.role = role;
+
+      // Supervisor hanya melihat template; mengubahnya tugas HR/admin.
+      if (!canManage()) {
+        $('#form-card').hidden = true;
+        $('#btn-seed').hidden = true;
+      }
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>
