@@ -6,8 +6,8 @@ fungsi, dan cara kerja tiap bagian. Ditulis dari 14 berkas migrasi di folder
 
 | Ringkasan | Jumlah |
 |---|---|
-| Tabel di schema `public` | 33 |
-| Tabel dengan RLS aktif | 33 |
+| Tabel di schema `public` | 34 |
+| Tabel dengan RLS aktif | 34 |
 | Policy RLS | 90 |
 | Fungsi (schema `app` + RPC publik) | 44 |
 | Tipe enum | 10 |
@@ -136,7 +136,7 @@ Enum bisa ditambah nilainya dengan `alter type ... add value`.
 
 ## 5. Tabel per domain
 
-### 5.1 Organisasi dan akun (6 tabel)
+### 5.1 Organisasi dan akun (7 tabel)
 
 **`companies`** — tenant / perusahaan.
 `id`, `name`, `slug` (unik), `legal_name`, `tax_id` (NPWP), `billing_email`,
@@ -159,8 +159,18 @@ divisi (FK ditambahkan setelah `employees` ada). Unik `(company_id, name)`.
 `supervisor_id`, `employee_no`, `full_name`, `email`, `phone`, `position`,
 `role` (`app.member_role`), `employment_status` (`permanent`, `contract`,
 `probation`, `intern`, `resigned`), `schedule_type` (`regular`/`shift`),
-`default_shift_id`, `joined_at`, `resigned_at`, `is_field_worker`, `is_active`.
+`default_shift_id`, `joined_at`, `resigned_at`, `is_field_worker`, `is_attendee`,
+`is_active`.
+`is_attendee` = ikut absensi harian sekaligus dihitung sebagai seat berbayar.
+Default ya; admin perusahaan (`company_admin`) otomatis tidak, dan bisa
+dinyalakan lewat halaman karyawan bila pemilik juga ikut bekerja shift.
 Unik `(company_id, employee_no)`; `supervisor_id <> id`.
+`supervisor_id` tidak diisi manual. Trigger `trg_employees_supervisor_auto`
+mengisinya dari supervisor divisi: kepala divisi bila ada, atau karyawan aktif
+berperan `supervisor` di divisi itu. Jadi atasan otomatis terbentuk hanya dari
+pengisian divisi, dan pengajuan cuti/lembur langsung mengalir ke orang yang
+benar. Supervisor sendiri beratasankan HR, lalu admin perusahaan, supaya dia
+tetap bisa mengajukan cuti/lembur tanpa menilai sendiri.
 Karyawan tidak boleh dihapus (riwayatnya ikut hilang) — cukup dinonaktifkan.
 
 **`employee_compensations`** — riwayat gaji, dipisah dari `employees` karena RLS
@@ -174,6 +184,12 @@ Dasar upah sejam lembur = `monthly_wage / 173`.
 `employee_id`, `credential_id` (unik), `public_key` (bytea), `sign_count`,
 `transports`, `aaguid`, `device_label`, `last_used_at`, `revoked_at`.
 Hanya public key yang disimpan; data biometrik tidak pernah keluar dari HP.
+
+**`webauthn_challenges`** — tantangan sekali pakai saat mendaftarkan perangkat.
+`employee_id`, `challenge` (acak 32 byte), `origin` (asal aplikasi), `rp_id`
+(domain), `expires_at` (5 menit), `used_at`, `created_at`. Ditulis hanya oleh
+Edge Function `webauthn-register` dengan `service_role`; tanpa policy RLS dan
+hak akses `anon`/`authenticated` dicabut, jadi isinya tidak terbaca lewat API.
 
 ### 5.2 Jadwal kerja (3 tabel)
 
@@ -189,6 +205,9 @@ perusahaan (unique index parsial).
 `employee_id`, `work_date`, `shift_id`, `is_day_off`, `note`, `created_by`.
 Unik `(employee_id, work_date)`; `is_day_off` atau `shift_id` wajib terisi.
 `app.is_working_day` membaca tabel ini lebih dulu sebelum pola `work_days`.
+Diisi lewat `rpc_save_shift_assignment` (shift atau libur satu tanggal) dan
+dikosongkan lagi lewat `rpc_clear_shift_assignment`; bisa dipakai supervisor,
+HR, dan admin.
 
 **`holidays`** — hari libur perusahaan.
 `holiday_date`, `name`, `is_joint_leave`, `reduces_annual_leave`.
@@ -440,6 +459,7 @@ sendiri; RLS bukan satu-satunya penjaga.
 | `rpc_request_overtime` | `work_date`, `planned_minutes`, `reason`, `consent` | Karyawan |
 | `rpc_decide_overtime` | `request_id`, `approve`, `note` | Atasan terkait atau HR |
 | `rpc_compute_overtime` | `attendance_day_id` | Atasan/HR; menyimpan hasil beku |
+| `rpc_complete_overtime` | `request_id`, `actual_minutes` | Atasan terkait atau HR; catat menit aktual lalu hitung upah |
 
 ### Payroll
 
@@ -562,6 +582,9 @@ net   = gross − attendance_deduction − leave_deduction − other_deductions
 
 ### Invoice
 
+`seats` = jumlah karyawan aktif yang `is_attendee` (admin perusahaan tidak ikut
+dihitung).
+
 ```
 billable_seats = max(min_seats, seats) − free_seats   (tidak negatif)
 subtotal       = billable_seats × unit_price
@@ -616,9 +639,18 @@ tertangkap `EXCEPTION WHEN OTHERS`. Skema memakai kelas `45xxx`.
 | 0012 | `0012_rpc_operations.sql` | absen, kunjungan, cuti, lembur, koreksi | ✅ |
 | 0013 | `0013_billing_rpc.sql` | invoice, pembayaran, panel owner | ✅ |
 | 0014 | `0014_defaults.sql` | paket, pengaturan, seed per perusahaan | ✅ |
+| 0015–0018 | aktivasi, pendaftaran, cabang, pilihan paket | akun, cabang, langganan | ✅ |
+| 0019 | `0019_shift_templates.sql` | template jam kerja reguler & shift, jam kerja per karyawan | ✅ |
+| 0020 | `0020_shift_schedule.sql` | jadwal shift / libur per tanggal (supervisor, HR) | ✅ |
+| 0021 | `0021_webauthn_challenges.sql` | tantangan pendaftaran sidik jari (khusus Edge Function) | ✅ |
+| 0022 | `0022_attendee_flag.sql` | penanda ikut absen / seat berbayar; admin perusahaan dikecualikan | ✅ |
+| 0023 | `0023_division_supervisor.sql` | atasan otomatis dari supervisor divisi + `rpc_save_department` | ✅ |
+| 0024 | `0024_create_employee_department.sql` | tambah karyawan sekaligus divisinya | ✅ |
+| 0025 | `0025_record_attendance_day.sql` | koreksi absensi HR, termasuk membuat catatan untuk tanggal tanpa data | ✅ |
+| 0026 | `0026_overtime_completion.sql` | selesaikan lembur disetujui: catat menit aktual + hitung upah | ✅ |
 
 Proyek Supabase aktif: **db-absen** (`mrgkjfpqdcrfpzvygrzo`, PostgreSQL 17,
-region ap-south-1). Verifikasi ulang: 33 tabel, 33 RLS aktif, 90 policy,
+region ap-south-1). Verifikasi ulang: 34 tabel, 34 RLS aktif, 90 policy,
 44 fungsi, 10 enum, 3 paket, 1 baris `platform_settings`.
 
 ---
@@ -628,8 +660,9 @@ region ap-south-1). Verifikasi ulang: 33 tabel, 33 RLS aktif, 90 policy,
 Skema ini murni database. Belum termasuk:
 
 - Antarmuka HTML/CSS/JS mobile-first.
-- Verifikasi signature WebAuthn di sisi server (Edge Function) — saat ini
-  `rpc_punch` hanya memeriksa bahwa kredensial terdaftar dan belum dicabut.
+- Verifikasi signature WebAuthn saat absen. Pendaftaran perangkat sudah lewat
+  Edge Function `webauthn-register`, tetapi `rpc_punch` baru memeriksa bahwa
+  kredensial terdaftar dan belum dicabut, belum memeriksa tanda tangan.
 - Pembuatan PDF invoice.
 - Penjadwalan otomatis invoice bulanan (`pg_cron`).
 - Notifikasi email/WhatsApp (tabel `notifications` sudah siap).
