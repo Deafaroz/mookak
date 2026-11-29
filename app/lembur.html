@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Lembur · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="beranda.html" aria-label="Kembali ke beranda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow" id="hero-eyebrow">Lembur</p>
+        <h1 class="hero__title">Lembur</h1>
+        <p class="hero__text" id="hero-text">Memuat data lembur…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Ajukan lembur</h2>
+        <p class="card__text">
+          Pengajuan dikirim ke atasan divisimu. Setelah disetujui, menit lembur
+          dan upahnya masuk ke rekap kehadiran dan laporan gaji.
+        </p>
+
+        <form id="form-overtime" novalidate style="margin-top:14px">
+          <div class="field">
+            <label class="field__label" for="ot-date">Tanggal lembur</label>
+            <input class="input" id="ot-date" type="date">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="ot-minutes">Rencana durasi (menit)</label>
+            <input class="input" id="ot-minutes" type="number" inputmode="numeric"
+                   min="1" max="720" step="15" value="60">
+            <p class="hint" id="ot-minutes-hint">Contoh: 120 = 2 jam. Paling banyak 720 menit (12 jam).</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="ot-reason">Alasan / pekerjaan</label>
+            <input class="input" id="ot-reason" type="text" autocomplete="off"
+                   placeholder="Contoh: menyiapkan laporan tutup buku">
+          </div>
+
+          <label style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px">
+            <input type="checkbox" id="ot-consent" checked
+                   style="width:18px;height:18px;margin-top:2px;flex:none">
+            <span style="font-size:13px;line-height:1.5;color:var(--muted,#5b6474)">
+              Saya bersedia bekerja lembur pada tanggal tersebut.
+            </span>
+          </label>
+
+          <p class="form-msg" id="overtime-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-submit">
+            Kirim pengajuan lembur
+          </button>
+        </form>
+      </section>
+
+      <section class="card" id="approval-card" hidden>
+        <h2 class="card__title">Menunggu persetujuanmu</h2>
+        <div id="pending-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card" id="finish-card" hidden>
+        <h2 class="card__title">Sudah disetujui — selesaikan</h2>
+        <p class="card__text">
+          Isi menit lembur yang benar-benar terjadi. Upah dihitung dari gaji pokok
+          dibagi 173, dengan pengali sesuai aturan lembur (PP 35/2021).
+        </p>
+        <div id="finish-list" style="margin-top:10px">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Pengajuan saya</h2>
+        <div id="request-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Menu utama"></nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { requireSession, signOut } from './assets/js/auth.js';
+    import { renderTabbar } from './assets/js/nav.js';
+    import {
+      listOvertimeRequests, listOvertimeCalculations, listEmployees,
+      requestOvertime, decideOvertime, completeOvertime,
+    } from './assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from './assets/js/ui.js';
+
+    const STATUS_TEXT = {
+      pending: 'Menunggu persetujuan',
+      approved: 'Disetujui',
+      rejected: 'Ditolak',
+      cancelled: 'Dibatalkan',
+      completed: 'Selesai',
+    };
+
+    const STATUS_CLASS = {
+      pending: 'badge--wait',
+      approved: 'badge--wait',
+      rejected: 'badge--off',
+      cancelled: 'badge--off',
+      completed: 'badge--ok',
+    };
+
+    const DAY_TYPE_TEXT = {
+      workday: 'hari kerja',
+      rest_day: 'hari istirahat',
+      holiday: 'hari libur',
+    };
+
+    const state = {
+      employee: null,
+      role: null,
+      own: [],
+      pending: [],
+      approved: [],
+      employees: [],
+      calculations: [],
+    };
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const todayIso = () => {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+
+    const monthKey = () => todayIso().slice(0, 7);
+
+    const dateText = (iso) => {
+      if (!iso) return '—';
+      const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
+
+    const minutesText = (value) => {
+      const n = Number(value ?? 0);
+      if (!n) return '0 menit';
+      const h = Math.floor(n / 60);
+      const m = n % 60;
+      const parts = [];
+      if (h) parts.push(`${h} jam`);
+      if (m) parts.push(`${m} menit`);
+      return parts.join(' ');
+    };
+
+    const rupiah = (value) => new Intl.NumberFormat('id-ID', {
+      style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
+    }).format(Number(value ?? 0));
+
+    const employeeName = (id) => state.employees.find((e) => e.id === id)?.full_name ?? 'Karyawan';
+    const calcFor = (requestId) => state.calculations.find((c) => c.overtime_request_id === requestId) ?? null;
+
+    const isApprover = () => ['supervisor', 'hr_admin', 'company_admin'].includes(state.role);
+    const canDecide = (row) => row.approver_id === state.employee.id
+      || ['hr_admin', 'company_admin'].includes(state.role);
+
+    renderTabbar('lembur');
+    showDemoBanners();
+
+    /* ---------------- muat & gambar ---------------- */
+
+    async function refresh() {
+      const approver = isApprover();
+
+      const [own, pending, all, employees, calculations] = await Promise.all([
+        listOvertimeRequests({ employeeId: state.employee.id }),
+        approver ? listOvertimeRequests({ pendingOnly: true }) : Promise.resolve({ ok: true, data: [] }),
+        approver ? listOvertimeRequests() : Promise.resolve({ ok: true, data: [] }),
+        listEmployees(),
+        listOvertimeCalculations(),
+      ]);
+
+      state.own = own.ok ? own.data : [];
+      state.pending = pending.ok ? pending.data.filter(canDecide) : [];
+      state.approved = all.ok
+        ? all.data.filter((row) => row.status === 'approved' && canDecide(row))
+        : [];
+      state.employees = employees.ok ? employees.data : [];
+      state.calculations = calculations.ok ? calculations.data : [];
+
+      paintHero();
+      paintPending();
+      paintFinishable();
+      paintOwn();
+    }
+
+    function paintHero() {
+      const month = monthKey();
+      const thisMonth = state.own.filter((row) => String(row.work_date).startsWith(month));
+
+      const approvedMinutes = thisMonth
+        .filter((row) => row.status === 'approved' || row.status === 'completed')
+        .reduce((sum, row) => sum + Number(row.actual_minutes ?? row.planned_minutes ?? 0), 0);
+
+      const amount = thisMonth.reduce((sum, row) => {
+        const calc = calcFor(row.id);
+        return sum + Number(calc?.amount ?? 0);
+      }, 0);
+
+      const monthName = new Date(`${month}-01T00:00:00`)
+        .toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+      $('#hero-eyebrow').textContent = `Lembur · ${monthName}`;
+      $('#hero-text').textContent = approvedMinutes || amount
+        ? `Bulan ini: ${minutesText(approvedMinutes)} disetujui · upah ${rupiah(amount)}.`
+        : 'Belum ada lembur disetujui bulan ini.';
+    }
+
+    function paintPending() {
+      const card = $('#approval-card');
+
+      if (!isApprover()) {
+        card.hidden = true;
+        return;
+      }
+
+      card.hidden = false;
+
+      if (!state.pending.length) {
+        $('#pending-list').innerHTML =
+          '<p class="empty">Tidak ada pengajuan lembur yang menunggu.</p>';
+        return;
+      }
+
+      $('#pending-list').innerHTML = state.pending.map((row) => `
+        <div class="emp">
+          <div class="emp__avatar" aria-hidden="true">${esc(String(Math.round(Number(row.planned_minutes) / 60)))}j</div>
+          <div class="emp__body">
+            <div class="emp__name">
+              ${esc(employeeName(row.employee_id))}
+              <span class="badge badge--wait">${esc(minutesText(row.planned_minutes))}</span>
+            </div>
+            <p class="emp__meta">
+              ${esc(dateText(row.work_date))} · diajukan ${esc(dateText(row.created_at))}
+            </p>
+            ${row.reason ? `<p class="emp__meta">Pekerjaan: ${esc(row.reason)}</p>` : ''}
+            <p class="emp__meta">
+              ${row.consent_at
+                ? 'Karyawan sudah menyatakan bersedia lembur.'
+                : 'Karyawan belum menyatakan kesediaan lembur.'}
+            </p>
+
+            <div class="field" style="margin-top:10px">
+              <label class="field__label" for="note-${esc(row.id)}">Catatan (wajib bila menolak)</label>
+              <input class="input" id="note-${esc(row.id)}" data-note="${esc(row.id)}"
+                     type="text" autocomplete="off" placeholder="Contoh: digeser ke hari Jumat">
+            </div>
+
+            <p class="form-msg" id="msg-${esc(row.id)}" role="alert"></p>
+
+            <div class="emp__actions">
+              <button class="btn btn--primary btn--sm" data-approve="${esc(row.id)}">Setujui</button>
+              <button class="btn btn--ghost btn--sm" data-reject="${esc(row.id)}">Tolak</button>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function paintFinishable() {
+      const card = $('#finish-card');
+
+      if (!isApprover() || !state.approved.length) {
+        card.hidden = true;
+        return;
+      }
+
+      card.hidden = false;
+      $('#finish-list').innerHTML = state.approved.map((row) => `
+        <div class="emp">
+          <div class="emp__avatar" aria-hidden="true">✓</div>
+          <div class="emp__body">
+            <div class="emp__name">
+              ${esc(employeeName(row.employee_id))}
+              <span class="badge badge--wait">${esc(minutesText(row.planned_minutes))} rencana</span>
+            </div>
+            <p class="emp__meta">${esc(dateText(row.work_date))}</p>
+            ${row.reason ? `<p class="emp__meta">Pekerjaan: ${esc(row.reason)}</p>` : ''}
+
+            <div class="field" style="margin-top:10px">
+              <label class="field__label" for="actual-${esc(row.id)}">Menit yang benar-benar terjadi</label>
+              <input class="input" id="actual-${esc(row.id)}" data-actual="${esc(row.id)}"
+                     type="number" inputmode="numeric" min="1" max="1440" step="15"
+                     value="${esc(row.planned_minutes)}">
+            </div>
+
+            <p class="form-msg" id="finish-msg-${esc(row.id)}" role="alert"></p>
+
+            <div class="emp__actions">
+              <button class="btn btn--primary btn--sm" data-finish="${esc(row.id)}">
+                Selesaikan &amp; hitung upah
+              </button>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function paintOwn() {
+      if (!state.own.length) {
+        $('#request-list').innerHTML = '<p class="empty">Belum ada pengajuan lembur.</p>';
+        return;
+      }
+
+      $('#request-list').innerHTML = state.own.map((row) => {
+        const badgeClass = STATUS_CLASS[row.status] ?? 'badge--off';
+        const calc = calcFor(row.id);
+
+        const calcLine = calc
+          ? `<p class="emp__meta">
+               Upah ${esc(rupiah(calc.amount))}
+               · ${esc(minutesText(calc.minutes))} dihitung
+               · ${esc(DAY_TYPE_TEXT[calc.day_type] ?? calc.day_type)}
+             </p>`
+          : '';
+
+        const actualLine = row.actual_minutes
+          ? `<p class="emp__meta">Tercatat ${esc(minutesText(row.actual_minutes))}.</p>`
+          : '';
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(String(Math.round(Number(row.planned_minutes) / 60)))}j</div>
+            <div class="emp__body">
+              <div class="emp__name">
+                Lembur ${esc(dateText(row.work_date))}
+                <span class="badge ${badgeClass}">${esc(STATUS_TEXT[row.status] ?? row.status)}</span>
+              </div>
+              <p class="emp__meta">
+                Rencana ${esc(minutesText(row.planned_minutes))}
+                ${row.reason ? `· ${esc(row.reason)}` : ''}
+              </p>
+              ${actualLine}
+              ${calcLine}
+              ${row.decision_note ? `<p class="emp__meta">Catatan atasan: ${esc(row.decision_note)}</p>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ---------------- form pengajuan ---------------- */
+
+    $('#form-overtime').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const workDate = $('#ot-date').value;
+      const plannedMinutes = Number($('#ot-minutes').value);
+      const reason = $('#ot-reason').value.trim();
+      const consent = $('#ot-consent').checked;
+      const msg = $('#overtime-msg');
+      clearMessage(msg);
+
+      if (!workDate) {
+        showMessage(msg, 'Tanggal lembur belum diisi.', 'error');
+        $('#ot-date').focus();
+        return;
+      }
+      if (!Number.isFinite(plannedMinutes) || plannedMinutes < 1 || plannedMinutes > 720) {
+        showMessage(msg, 'Durasi lembur harus antara 1 dan 720 menit.', 'error');
+        $('#ot-minutes').focus();
+        return;
+      }
+      if (reason.length < 3) {
+        showMessage(msg, 'Tulis pekerjaan atau alasan lemburnya.', 'error');
+        $('#ot-reason').focus();
+        return;
+      }
+      if (!consent) {
+        showMessage(msg, 'Centang pernyataan kesediaan lembur dulu.', 'error');
+        $('#ot-consent').focus();
+        return;
+      }
+
+      const btn = $('#btn-submit');
+      setBusy(btn, true, 'Mengirim…');
+
+      const result = await requestOvertime({ workDate, plannedMinutes, reason, consent });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(`Pengajuan lembur terkirim · ${minutesText(plannedMinutes)}.`);
+
+      $('#ot-reason').value = '';
+      $('#ot-minutes').value = '60';
+
+      await refresh();
+    });
+
+    /* ---------------- keputusan atasan ---------------- */
+
+    async function decide(rowId, approve, button) {
+      const row = state.pending.find((r) => r.id === rowId);
+      if (!row) return;
+
+      const note = $(`[data-note="${rowId}"]`)?.value.trim() ?? '';
+      const msg = $(`#msg-${rowId}`);
+      clearMessage(msg);
+
+      if (!approve && note.length < 3) {
+        showMessage(msg, 'Tulis alasan penolakan minimal 3 huruf.', 'error');
+        $(`[data-note="${rowId}"]`)?.focus();
+        return;
+      }
+
+      setBusy(button, true, approve ? 'Menyetujui…' : 'Menolak…');
+
+      const result = await decideOvertime({ requestId: rowId, approve, note });
+
+      setBusy(button, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(approve
+        ? `Lembur ${employeeName(row.employee_id)} disetujui.`
+        : `Pengajuan lembur ${employeeName(row.employee_id)} ditolak.`);
+
+      await refresh();
+    }
+
+    $('#pending-list').addEventListener('click', (event) => {
+      const approveBtn = event.target.closest('[data-approve]');
+      const rejectBtn = event.target.closest('[data-reject]');
+
+      if (approveBtn) {
+        decide(approveBtn.dataset.approve, true, approveBtn);
+        return;
+      }
+      if (rejectBtn) {
+        decide(rejectBtn.dataset.reject, false, rejectBtn);
+      }
+    });
+
+    /* ---------------- selesaikan & hitung upah ---------------- */
+
+    async function finish(rowId, button) {
+      const row = state.approved.find((r) => r.id === rowId);
+      if (!row) return;
+
+      const input = $(`[data-actual="${rowId}"]`);
+      const actualMinutes = Number(input?.value);
+      const msg = $(`#finish-msg-${rowId}`);
+      clearMessage(msg);
+
+      if (!Number.isFinite(actualMinutes) || actualMinutes < 1 || actualMinutes > 1440) {
+        showMessage(msg, 'Isi menit lembur antara 1 dan 1440.', 'error');
+        input?.focus();
+        return;
+      }
+
+      setBusy(button, true, 'Menghitung…');
+
+      const result = await completeOvertime({ requestId: rowId, actualMinutes });
+
+      setBusy(button, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      const amount = result.data?.calculation?.amount ?? 0;
+      toast(amount > 0
+        ? `Lembur selesai · ${minutesText(actualMinutes)} · upah ${rupiah(amount)}.`
+        : `Lembur selesai · ${minutesText(actualMinutes)}. Upah Rp0 karena gaji karyawan belum diisi.`);
+
+      await refresh();
+    }
+
+    $('#finish-list').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-finish]');
+      if (!btn) return;
+      finish(btn.dataset.finish, btn);
+    });
+
+    /* ---------------- keluar & mulai ---------------- */
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = 'login.html';
+        return;
+      }
+      await signOut('login.html');
+    });
+
+    (async () => {
+      const session = await requireSession();
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#request-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-submit').disabled = true;
+        return;
+      }
+
+      state.employee = session.employee;
+      state.role = session.employee?.role ?? 'employee';
+
+      $('#ot-date').value = todayIso();
+
+      if (isApprover()) {
+        $('#hero-eyebrow').textContent = state.role === 'supervisor' ? 'Atasan · Lembur' : 'HR · Lembur';
+      }
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>
