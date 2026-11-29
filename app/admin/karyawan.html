@@ -30,7 +30,7 @@
       <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
 
       <section class="hero">
-        <p class="hero__eyebrow">Admin</p>
+        <p class="hero__eyebrow" id="hero-eyebrow">Admin</p>
         <h1 class="hero__title">Karyawan</h1>
         <p class="hero__text" id="hero-text">Memuat daftar karyawan…</p>
       </section>
@@ -56,12 +56,41 @@
       <section class="card" id="branch-card">
         <h2 class="card__title">Lokasi kantor</h2>
         <p class="card__text" id="branch-text">Memuat cabang…</p>
-        <a class="btn btn--ghost btn--block" href="perusahaan.html" style="margin-top:12px">
+        <a class="btn btn--ghost btn--block" href="perusahaan.html" id="branch-link" style="margin-top:12px">
           Atur cabang &amp; lokasi
         </a>
       </section>
 
-      <section class="card">
+      <section class="card" id="shift-card">
+        <h2 class="card__title">Jam kerja</h2>
+        <p class="card__text" id="shift-text">Memuat jam kerja…</p>
+        <a class="btn btn--ghost btn--block" href="jam-kerja.html" id="shift-link" style="margin-top:12px">
+          Atur jam kerja &amp; shift
+        </a>
+        <a class="btn btn--ghost btn--block" href="jadwal.html" id="jadwal-link" style="margin-top:8px">
+          Atur jadwal shift per tanggal
+        </a>
+      </section>
+
+      <section class="card" id="payroll-card">
+        <h2 class="card__title">Gaji, libur &amp; koreksi</h2>
+        <p class="card__text">
+          Gaji dipakai untuk menghitung upah lembur dan slip gaji. Hari libur dipakai
+          agar tanggal libur tidak dihitung sebagai absen. Koreksi dipakai saat ada
+          absen yang salah catat.
+        </p>
+        <a class="btn btn--ghost btn--block" href="gaji.html" style="margin-top:12px">
+          Atur gaji karyawan
+        </a>
+        <a class="btn btn--ghost btn--block" href="libur.html" style="margin-top:8px">
+          Atur hari libur
+        </a>
+        <a class="btn btn--ghost btn--block" href="koreksi.html" style="margin-top:8px">
+          Koreksi absensi
+        </a>
+      </section>
+
+      <section class="card" id="add-card">
         <h2 class="card__title">Tambah karyawan</h2>
         <p class="card__text">
           Karyawan yang ditambahkan di sini belum punya akun. Setelah dibuatkan kode,
@@ -96,18 +125,38 @@
             <input class="input" id="emp-position" type="text" placeholder="Contoh: Staf gudang">
           </div>
 
+          <div class="field">
+            <label class="field__label" for="emp-dept">Divisi</label>
+            <input class="input" id="emp-dept" type="text" list="dept-options" autocomplete="off"
+                   placeholder="Contoh: IT">
+            <datalist id="dept-options"></datalist>
+            <p class="hint">
+              Ketik nama divisi. Karyawan berperan Supervisor di divisi ini otomatis menjadi
+              atasan seluruh anggota divisi tersebut.
+            </p>
+          </div>
+
           <div class="field" id="branch-field">
             <label class="field__label" for="emp-branch">Cabang / lokasi kerja</label>
             <select class="input" id="emp-branch"></select>
             <p class="hint">Absen karyawan dicocokkan dengan titik lokasi cabang ini.</p>
           </div>
 
+          <div class="field" id="shift-field">
+            <label class="field__label" for="emp-shift">Jam kerja</label>
+            <select class="input" id="emp-shift"></select>
+            <p class="hint">
+              Otomatis memakai jam kerja reguler perusahaan. Kalau karyawan ini bekerja
+              shift, pilih shift-nya sekarang atau nanti lewat daftar di bawah.
+            </p>
+          </div>
+
           <div class="field">
             <label class="field__label" for="emp-role">Peran di aplikasi</label>
             <select class="input" id="emp-role">
               <option value="employee">Karyawan</option>
-              <option value="supervisor">Supervisor</option>
-              <option value="hr_admin">HR / admin</option>
+              <option value="supervisor">Supervisor (atasan divisi)</option>
+              <option value="hr_admin">HR (urus kepegawaian)</option>
             </select>
           </div>
 
@@ -139,22 +188,37 @@
     import { isConfigured } from '../assets/js/config.js';
     import { requireSession, signOut } from '../assets/js/auth.js';
     import {
-      listEmployees, listActiveInvites, listBranches, createEmployee, createInvite, revokeInvite,
+      listEmployees, listActiveInvites, listBranches, listShifts, listDepartments,
+      createEmployee, createInvite, revokeInvite, setEmployeeShift, setEmployeeAttendee,
     } from '../assets/js/api.js';
     import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
 
     const state = {
       employees: [],
       branches: [],
+      shifts: [],
+      departments: [],
       invites: new Map(),   // employee_id -> { id, expires_at }
       lastInvite: null,
       search: '',
+      role: null,
     };
+
+    const canManage = () => ['hr_admin', 'company_admin'].includes(state.role);
+
+    // Status ikut absen menentukan tagihan, jadi hanya admin perusahaan.
+    const isPrivileged = () => state.role === 'company_admin';
+
+    const timeText = (value) => String(value ?? '').slice(0, 5).replace(':', '.');
+
+    const shiftLabel = (shift) => (shift
+      ? `${shift.name} · ${timeText(shift.start_time)}–${timeText(shift.end_time)}`
+      : '');
 
     const ROLE_LABEL = {
       employee: 'Karyawan',
       supervisor: 'Supervisor',
-      hr_admin: 'HR / admin',
+      hr_admin: 'HR',
       company_admin: 'Admin perusahaan',
     };
 
@@ -181,8 +245,8 @@
     /* ---------------- muat data ---------------- */
 
     async function refresh() {
-      const [emps, invites, branches] = await Promise.all([
-        listEmployees(), listActiveInvites(), listBranches(),
+      const [emps, invites, branches, shifts, depts] = await Promise.all([
+        listEmployees(), listActiveInvites(), listBranches(), listShifts(), listDepartments(),
       ]);
 
       if (!emps.ok) {
@@ -193,11 +257,49 @@
 
       state.employees = emps.data;
       state.branches = branches.ok ? branches.data.filter((b) => b.is_active) : [];
+      state.shifts = shifts.ok ? shifts.data : [];
+      state.departments = depts.ok ? depts.data : [];
       state.invites = new Map(
         (invites.ok ? invites.data : []).map((row) => [row.employee_id, row]),
       );
       paintBranches();
+      paintShifts();
+      paintDepartments();
       paint();
+    }
+
+    /** Divisi yang sudah ada, sebagai saran saat mengetik (bebas bikin baru). */
+    function paintDepartments() {
+      const list = $('#dept-options');
+      if (!list) return;
+      list.innerHTML = state.departments
+        .map((d) => `<option value="${esc(d.name)}"></option>`)
+        .join('');
+    }
+
+    /** Ringkasan jam kerja + pilihan jam kerja di formulir karyawan. */
+    function paintShifts() {
+      const active = state.shifts.filter((s) => s.is_active);
+      const fallback = active.find((s) => s.is_default) ?? active[0] ?? null;
+
+      $('#shift-text').textContent = fallback
+        ? `${active.length} jam kerja aktif · default ${shiftLabel(fallback)}.`
+        : 'Belum ada jam kerja. Buka halaman jam kerja untuk menyiapkan template reguler dan shift.';
+
+      const select = $('#emp-shift');
+      const previous = select.value;
+
+      select.innerHTML = active.map((s) =>
+        `<option value="${esc(s.id)}">${esc(shiftLabel(s))}${s.is_default ? ' (default)' : ''}</option>`,
+      ).join('');
+
+      if (previous && active.some((s) => s.id === previous)) {
+        select.value = previous;
+      } else if (fallback) {
+        select.value = fallback.id;
+      }
+
+      $('#shift-field').hidden = active.length === 0;
     }
 
     /** Ringkasan cabang + pilihan cabang di formulir karyawan. */
@@ -239,17 +341,23 @@
     function paint() {
       const active = state.employees.filter((e) => e.is_active);
       const noAccount = active.filter((e) => !e.user_id).length;
+      const notAttending = active.filter((e) => !e.is_attendee).length;
 
       $('#hero-text').textContent = active.length
         ? `${active.length} karyawan aktif · ${noAccount} belum punya akun`
+          + (notAttending ? ` · ${notAttending} tidak ikut absen` : '')
         : 'Belum ada karyawan. Tambahkan yang pertama di bawah.';
 
       const query = state.search.trim().toLowerCase();
       const branchName = new Map(state.branches.map((b) => [b.id, b.name]));
+      const deptName = new Map(state.departments.map((d) => [d.id, d.name]));
+      const byId = new Map(state.employees.map((e) => [e.id, e]));
+      const shiftById = new Map(state.shifts.map((s) => [s.id, s]));
+      const shiftOptions = state.shifts.filter((s) => s.is_active);
 
       const rows = active.filter((e) => {
         if (!query) return true;
-        return [e.full_name, e.position, e.email, branchName.get(e.branch_id)]
+        return [e.full_name, e.position, e.email, branchName.get(e.branch_id), deptName.get(e.department_id)]
           .filter(Boolean)
           .some((field) => field.toLowerCase().includes(query));
       });
@@ -266,7 +374,9 @@
         let badge;
         let actions = '';
 
-        if (emp.user_id) {
+        if (!canManage()) {
+          badge = '';
+        } else if (emp.user_id) {
           badge = '<span class="badge badge--ok">Sudah punya akun</span>';
         } else if (invite) {
           badge = `<span class="badge badge--wait">Kode aktif s/d ${
@@ -281,16 +391,50 @@
             Buat kode aktivasi</button>`;
         }
 
+        // Admin perusahaan tidak dihitung dalam absensi dan tagihan.
+        const attendeeBadge = emp.is_attendee
+          ? ''
+          : '<span class="badge badge--off">Tidak ikut absen</span>';
+
+        if (isPrivileged()) {
+          actions += emp.is_attendee
+            ? `<button class="btn btn--text btn--sm" data-attendee="${esc(emp.id)}" data-next="0">Keluarkan dari absen</button>`
+            : `<button class="btn btn--text btn--sm" data-attendee="${esc(emp.id)}" data-next="1">Ikutkan absen</button>`;
+        }
+
+        const shift = shiftById.get(emp.default_shift_id) ?? null;
+
+        const picker = shiftOptions.length ? `
+          <select class="input" data-shift-employee="${esc(emp.id)}"
+                  aria-label="Jam kerja ${esc(emp.full_name)}"
+                  style="width:auto;max-width:240px;height:38px;padding:0 10px;font-size:13px;border-radius:10px">
+            ${shiftOptions.map((s) =>
+              `<option value="${esc(s.id)}"${s.id === emp.default_shift_id ? ' selected' : ''}>${
+                esc(shiftLabel(s))}</option>`,
+            ).join('')}
+          </select>` : '';
+
+        const dept = deptName.get(emp.department_id) ?? '';
+        const supervisor = byId.get(emp.supervisor_id)?.full_name ?? '';
+
+        // Rantai atasan terlihat langsung, tanpa perlu diketik manual.
+        const chain = (dept || supervisor)
+          ? `<p class="emp__meta">${dept ? `Divisi ${esc(dept)}` : 'Tanpa divisi'}${
+              supervisor ? ` · Atasan: ${esc(supervisor)}` : ''}</p>`
+          : '';
+
         const meta = [
-          branchName.get(emp.branch_id), emp.position, emp.email, emp.phone,
+          branchName.get(emp.branch_id), shiftLabel(shift), emp.position, emp.email, emp.phone,
         ].filter(Boolean).map(esc).join(' · ');
 
         return `
           <div class="emp">
             <div class="emp__avatar" aria-hidden="true">${esc(initials(emp.full_name))}</div>
             <div class="emp__body">
-              <div class="emp__name">${esc(emp.full_name)} ${badge}</div>
+              <div class="emp__name">${esc(emp.full_name)} ${attendeeBadge} ${badge}</div>
               <p class="emp__meta">${meta || ROLE_LABEL[emp.role] || 'Karyawan'}</p>
+              ${chain}
+              ${picker ? `<div class="emp__actions">${picker}</div>` : ''}
               ${actions ? `<div class="emp__actions">${actions}</div>` : ''}
             </div>
           </div>`;
@@ -349,7 +493,57 @@
 
     /* ---------------- aksi daftar ---------------- */
 
+    $('#emp-list').addEventListener('change', async (event) => {
+      const select = event.target.closest('[data-shift-employee]');
+      if (!select) return;
+
+      const employeeId = select.dataset.shiftEmployee;
+      select.disabled = true;
+      const result = await setEmployeeShift(employeeId, select.value);
+      select.disabled = false;
+
+      if (!result.ok) {
+        toast(result.message);
+        await refresh();
+        return;
+      }
+
+      const emp = state.employees.find((e) => e.id === employeeId);
+      if (emp) {
+        emp.default_shift_id = result.data.shift_id;
+        emp.schedule_type = result.data.schedule_type;
+      }
+      toast(`Jam kerja ${emp?.full_name ?? 'karyawan'} diubah ke ${result.data.shift_name}.`);
+      paint();
+    });
+
     $('#emp-list').addEventListener('click', async (event) => {
+      const attendeeBtn = event.target.closest('[data-attendee]');
+      if (attendeeBtn) {
+        const emp = state.employees.find((e) => e.id === attendeeBtn.dataset.attendee);
+        const next = attendeeBtn.dataset.next === '1';
+
+        if (!next && !confirm(
+          `${emp?.full_name ?? 'Karyawan'} akan dikeluarkan dari absensi dan tagihan. Lanjutkan?`,
+        )) return;
+
+        setBusy(attendeeBtn, true, 'Menyimpan…');
+        const result = await setEmployeeAttendee(attendeeBtn.dataset.attendee, next);
+        setBusy(attendeeBtn, false);
+
+        if (!result.ok) {
+          toast(result.message);
+          return;
+        }
+
+        if (emp) emp.is_attendee = result.data.is_attendee;
+        toast(next
+          ? `${emp?.full_name ?? 'Karyawan'} sekarang ikut absen dan dihitung dalam tagihan.`
+          : `${emp?.full_name ?? 'Karyawan'} tidak lagi ikut absen dan tagihan.`);
+        paint();
+        return;
+      }
+
       const inviteBtn = event.target.closest('[data-invite]');
       const revokeBtn = event.target.closest('[data-revoke]');
       if (!inviteBtn && !revokeBtn) return;
@@ -400,8 +594,10 @@
       const email = $('#emp-email').value.trim();
       const phone = $('#emp-phone').value.trim().replace(/[\s-]/g, '');
       const position = $('#emp-position').value.trim();
+      const departmentName = $('#emp-dept').value.trim();
       const role = $('#emp-role').value;
       const branchId = $('#emp-branch').value;
+      const shiftId = $('#emp-shift').value;
 
       const msg = $('#form-msg');
       clearMessage(msg);
@@ -425,7 +621,7 @@
       const btn = $('#btn-save');
       setBusy(btn, true, 'Menyimpan…');
       const result = await createEmployee({
-        fullName: name, email, phone, position, role, branchId,
+        fullName: name, email, phone, position, role, branchId, shiftId, departmentName,
       });
       setBusy(btn, false);
 
@@ -437,8 +633,13 @@
       $('#form-employee').reset();
       $('#form-employee').hidden = true;
       paintBranches();
+      paintShifts();
       $('#btn-open-form').hidden = false;
-      toast(`${name} ditambahkan.`);
+      toast(role === 'supervisor' && result.data?.department_name
+        ? `${name} ditambahkan sebagai supervisor divisi ${result.data.department_name}.`
+        : result.data?.supervisor_name
+          ? `${name} ditambahkan ke divisi ${result.data.department_name}. Atasannya: ${result.data.supervisor_name}.`
+          : `${name} ditambahkan.`);
       await refresh();
     });
 
@@ -470,9 +671,28 @@
       }
 
       const role = session.employee?.role;
-      if (!['hr_admin', 'company_admin'].includes(role)) {
+      if (!['hr_admin', 'company_admin', 'supervisor'].includes(role)) {
         location.replace('../beranda.html');
         return;
+      }
+
+      state.role = role;
+
+      // Halaman ini dipakai HR, bukan hanya admin; judulnya ikut menyesuaikan.
+      const eyebrow = $('#hero-eyebrow');
+      if (eyebrow) {
+        eyebrow.textContent = role === 'company_admin'
+          ? 'Admin'
+          : role === 'hr_admin' ? 'HR' : 'Supervisor';
+      }
+
+      // Supervisor hanya mengatur jam kerja tim, bukan menambah karyawan.
+      if (!canManage()) {
+        $('#add-card').hidden = true;
+        $('#branch-link').hidden = true;
+        $('#shift-link').hidden = true;
+        $('#shift-card').hidden = false;
+        $('#payroll-card').hidden = true;
       }
 
       await refresh();
