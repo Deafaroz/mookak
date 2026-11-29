@@ -39,8 +39,12 @@
       <section class="hero">
         <p class="hero__eyebrow">Selamat datang</p>
         <h1 class="hero__title" id="greeting">Halo 👋</h1>
-        <p class="hero__text">Layar absensi sedang disiapkan. Beberapa langkah lagi.</p>
+        <p class="hero__text">Absen masuk dan pulang lewat tombol di bawah.</p>
       </section>
+
+      <a class="btn btn--primary btn--block" href="absen.html" style="margin-top:14px">
+        Absen sekarang
+      </a>
 
       <section class="card">
         <h2 class="card__title">Sudah siap dipakai</h2>
@@ -48,14 +52,53 @@
           <li>Masuk dengan email dan password</li>
           <li>Aktivasi akun dengan kode 6 angka</li>
           <li>Lupa password lewat email</li>
+          <li>Absen masuk dan pulang (GPS + sidik jari)</li>
         </ul>
+      </section>
+
+      <section class="card" id="manage-card" hidden>
+        <h2 class="card__title">Kelola</h2>
+        <p class="card__text" id="manage-text">
+          Sebagai HR, kamu juga tercatat sebagai karyawan — tetap absen lewat menu Absen.
+        </p>
+        <div style="display:grid;gap:8px;margin-top:10px">
+          <a class="btn btn--ghost btn--block" href="admin/karyawan.html">Data karyawan</a>
+          <a class="btn btn--ghost btn--block" href="admin/jadwal.html">Jadwal shift</a>
+          <a class="btn btn--ghost btn--block" href="admin/jam-kerja.html">Jam kerja</a>
+          <a class="btn btn--ghost btn--block" href="admin/gaji.html">Gaji karyawan</a>
+          <a class="btn btn--ghost btn--block" href="admin/libur.html">Hari libur</a>
+          <a class="btn btn--ghost btn--block" href="admin/koreksi.html">Koreksi absensi</a>
+          <a class="btn btn--ghost btn--block" id="manage-company"
+             href="admin/perusahaan.html" hidden>Perusahaan &amp; lokasi</a>
+        </div>
+      </section>
+
+      <section class="card" id="approval-card" hidden>
+        <h2 class="card__title">Persetujuan</h2>
+        <p class="card__text">
+          Pengajuan cuti dan lembur anggota tim atau karyawan menunggu keputusan di sini.
+        </p>
+        <div style="display:grid;gap:8px;margin-top:12px">
+          <a class="btn btn--ghost btn--block" href="persetujuan.html">Buka persetujuan cuti</a>
+          <a class="btn btn--ghost btn--block" href="lembur.html">Buka persetujuan lembur</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Lembur</h2>
+        <p class="card__text">
+          Ajukan lembur dan pantau upahnya. Setelah disetujui atasan, menit lembur
+          masuk ke rekap kehadiran dan laporan gaji.
+        </p>
+        <a class="btn btn--ghost btn--block" href="lembur.html" style="margin-top:12px">
+          Buka lembur
+        </a>
       </section>
 
       <section class="card">
         <h2 class="card__title">Berikutnya</h2>
         <p class="card__text">
-          Absensi sidik jari + GPS, kunjungan lapangan, pengajuan cuti, lembur,
-          dan slip gaji.
+          Kunjungan lapangan, rekap kehadiran, dan slip gaji.
         </p>
       </section>
     </main>
@@ -88,6 +131,22 @@
       // Nama karyawan dipakai untuk sapaan.
       const name = state.employee?.full_name?.split(' ')[0];
       if (name) $('#greeting').textContent = `Halo, ${name} 👋`;
+
+      // HR ikut absen seperti karyawan lain, tetapi tetap perlu menu kelola.
+      const role = state.employee?.role;
+      if (['hr_admin', 'company_admin'].includes(role)) {
+        $('#manage-card').hidden = false;
+        $('#manage-company').hidden = role !== 'company_admin';
+        $('#manage-text').textContent = role === 'hr_admin'
+          ? 'Kamu juga tercatat sebagai karyawan, jadi tetap absen lewat menu Absen. '
+            + 'Sebagai HR, data karyawan dan jadwal bisa diatur di bawah.'
+          : 'Sebagai admin perusahaan kamu tidak ikut absensi dan tidak dihitung dalam tagihan.';
+      }
+
+      // Supervisor dan HR perlu jalan cepat ke daftar persetujuan cuti.
+      if (['supervisor', 'hr_admin', 'company_admin'].includes(role)) {
+        $('#approval-card').hidden = false;
+      }
     })();
 
     $('#btn-logout').addEventListener('click', async () => {

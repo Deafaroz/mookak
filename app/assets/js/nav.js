@@ -10,8 +10,8 @@ const ICONS = {
 // ready:false = halaman belum dibuat, jadi tombolnya dimatikan dulu.
 const ITEMS = [
   { key: 'beranda', label: 'Beranda', href: 'beranda.html', ready: true },
-  { key: 'absen', label: 'Absen', href: 'absen.html', ready: false },
-  { key: 'cuti', label: 'Cuti', href: 'cuti.html', ready: false },
+  { key: 'absen', label: 'Absen', href: 'absen.html', ready: true },
+  { key: 'cuti', label: 'Cuti', href: 'cuti.html', ready: true },
   { key: 'profil', label: 'Profil', href: 'profil.html', ready: false },
 ];
 
