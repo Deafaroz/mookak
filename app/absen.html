@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Absen · Absen</title>
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="beranda.html" aria-label="Kembali ke beranda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow" id="today-text">Hari ini</p>
+        <h1 class="hero__title" id="punch-title">Memuat…</h1>
+        <p class="hero__text" id="punch-text">Menyiapkan data absensi…</p>
+      </section>
+
+      <section class="card">
+        <button class="punch" id="btn-punch" type="button" disabled>
+          <span class="punch__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 11.2a2.2 2.2 0 0 1 2.2 2.2c0 1.3-.2 2.6-.6 3.7"/>
+              <path d="M8.7 13.4a3.3 3.3 0 0 1 6.6 0c0 1.4-.2 2.7-.6 4"/>
+              <path d="M5.7 12.6a6.3 6.3 0 0 1 12.6 0c0 2-.3 3.9-.9 5.7"/>
+              <path d="M3.2 12.6a8.8 8.8 0 0 1 17.6 0"/>
+            </svg>
+          </span>
+          <span class="punch__label" id="punch-label">Memuat…</span>
+          <span class="punch__sub" id="punch-sub">Sebentar…</span>
+        </button>
+
+        <p class="form-msg" id="punch-msg" role="alert"></p>
+        <p class="hint" id="geo-hint">
+          Saat tombol ditekan, lokasi kamu diambil dan sidik jari diminta sekali.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Hari ini</h2>
+        <dl class="facts">
+          <div class="fact"><dt>Absen masuk</dt><dd id="fact-in">—</dd></div>
+          <div class="fact"><dt>Absen pulang</dt><dd id="fact-out">—</dd></div>
+          <div class="fact"><dt>Jam kerja</dt><dd id="fact-shift">—</dd></div>
+          <div class="fact"><dt>Lokasi kantor</dt><dd id="fact-branch">—</dd></div>
+        </dl>
+        <p class="card__text" id="status-note" hidden style="margin-top:10px"></p>
+      </section>
+
+      <section class="card" id="device-card">
+        <h2 class="card__title">Sidik jari / Face ID</h2>
+        <p class="card__text" id="device-text">Memeriksa perangkat…</p>
+        <button class="btn btn--ghost btn--block" id="btn-register" type="button" hidden
+                style="margin-top:12px">Daftarkan perangkat ini</button>
+        <p class="form-msg" id="device-msg" role="alert"></p>
+      </section>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Menu utama"></nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from './assets/js/config.js';
+    import { requireSession, signOut } from './assets/js/auth.js';
+    import { renderTabbar } from './assets/js/nav.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from './assets/js/ui.js';
+    import {
+      getAttendanceDay, getBranch, listMyCredentials, punch,
+    } from './assets/js/api.js';
+    import { isSupported, registerFingerprint, verifyFingerprint } from './assets/js/biometrik.js';
+
+    renderTabbar('absen');
+    showDemoBanners();
+
+    const state = {
+      employee: null,
+      branch: null,
+      day: null,
+      credentials: [],
+      tz: 'Asia/Jakarta',
+      busy: false,
+    };
+
+    const STATUS_TEXT = {
+      scheduled: 'Belum absen',
+      present: 'Hadir',
+      late: 'Terlambat',
+      absent: 'Tidak hadir',
+      on_leave: 'Cuti',
+      sick: 'Sakit',
+      permit: 'Izin',
+      day_off: 'Libur',
+      holiday: 'Libur nasional',
+    };
+
+    /** Tanggal hari ini menurut zona waktu cabang (bukan zona HP). */
+    const todayInTz = () => new Intl.DateTimeFormat('en-CA', {
+      timeZone: state.tz, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+
+    const fmtTime = (value) => (value
+      ? new Intl.DateTimeFormat('id-ID', {
+        hour: '2-digit', minute: '2-digit', timeZone: state.tz,
+      }).format(new Date(value)).replace(':', '.')
+      : '—');
+
+    const todayLabel = () => new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long', day: 'numeric', month: 'long', timeZone: state.tz,
+    }).format(new Date());
+
+    const deviceLabel = () => {
+      const ua = navigator.userAgent;
+      const os = /Android/i.test(ua) ? 'Android'
+        : /iPhone|iPad|iPod/i.test(ua) ? 'iPhone/iPad'
+          : 'Komputer';
+      const browser = /Edg\//.test(ua) ? 'Edge'
+        : /Chrome\//.test(ua) ? 'Chrome'
+          : /Firefox\//.test(ua) ? 'Firefox'
+            : /Safari\//.test(ua) ? 'Safari'
+              : 'Browser';
+      return `${browser} · ${os}`;
+    };
+
+    /* ---------------- tampilan ---------------- */
+
+    function paint() {
+      const day = state.day;
+      const checkedIn = Boolean(day?.first_check_in_at);
+      const checkedOut = Boolean(day?.last_check_out_at);
+      const hasDevice = state.credentials.length > 0;
+      const hasBranch = Boolean(state.employee?.branch_id);
+
+      $('#today-text').textContent = todayLabel();
+      $('#fact-in').textContent = fmtTime(day?.first_check_in_at);
+      $('#fact-out').textContent = fmtTime(day?.last_check_out_at);
+      $('#fact-shift').textContent = day?.scheduled_start
+        ? `${fmtTime(day.scheduled_start)}–${fmtTime(day.scheduled_end)}`
+        : 'Sesuai jam kerja';
+      $('#fact-branch').textContent = state.branch
+        ? `${state.branch.name} · maks ${state.branch.geofence_radius_m} m`
+        : (state.employee ? 'Belum diatur' : '—');
+
+      // Ringkasan status hari ini.
+      const notes = [];
+      if (day?.day_status && STATUS_TEXT[day.day_status]) {
+        notes.push(`Status: ${STATUS_TEXT[day.day_status]}.`);
+      }
+      if (day?.late_minutes > 0) notes.push(`Terlambat ${day.late_minutes} menit.`);
+      if (day?.worked_minutes > 0) {
+        const jam = Math.floor(day.worked_minutes / 60);
+        const menit = day.worked_minutes % 60;
+        notes.push(`Durasi kerja ${jam} jam ${menit} menit.`);
+      }
+      if (checkedOut) notes.push('Absen hari ini sudah lengkap.');
+
+      const noteEl = $('#status-note');
+      noteEl.textContent = notes.join(' ');
+      noteEl.hidden = notes.length === 0;
+
+      // Tombol utama: masuk dulu, lalu pulang sekali.
+      const btn = $('#btn-punch');
+      btn.classList.toggle('punch--out', checkedIn && !checkedOut);
+
+      let title;
+      let text;
+      let label;
+      let sub;
+      let disabled = state.busy;
+
+      if (!hasBranch) {
+        title = 'Lokasi kantor belum siap';
+        text = 'Titik cabang kerjamu belum diatur, jadi absen belum bisa dipakai. Hubungi HR.';
+        label = 'Absen belum tersedia';
+        sub = 'Minta HR mengatur cabang';
+      } else if (checkedOut) {
+        title = 'Absen selesai';
+        text = 'Kamu sudah absen masuk dan pulang hari ini. Sampai jumpa besok.';
+        label = 'Sudah absen pulang';
+        sub = `Masuk ${fmtTime(day.first_check_in_at)} · Pulang ${fmtTime(day.last_check_out_at)}`;
+      } else if (checkedIn) {
+        title = 'Sudah absen masuk';
+        text = `Masuk pukul ${fmtTime(day.first_check_in_at)}. Jangan lupa absen pulang sebelum meninggalkan kantor.`;
+        label = 'Absen pulang';
+        sub = 'Tekan saat mau pulang';
+      } else {
+        title = 'Siap absen';
+        text = 'Tekan tombol di bawah saat sudah sampai di kantor.';
+        label = 'Absen masuk';
+        sub = 'Tekan untuk mencatat kehadiran';
+      }
+
+      if (!hasDevice && hasBranch && !checkedOut) {
+        sub = 'Daftarkan sidik jari dulu di bawah';
+        disabled = true;
+      }
+
+      $('#punch-title').textContent = title;
+      $('#punch-text').textContent = text;
+      $('#punch-label').textContent = label;
+      $('#punch-sub').textContent = sub;
+      btn.disabled = disabled;
+
+      // Kartu perangkat.
+      const regBtn = $('#btn-register');
+      if (!isSupported()) {
+        $('#device-text').textContent =
+          'HP atau browser ini belum mendukung sidik jari/Face ID. Coba buka lewat Chrome atau Safari.';
+        regBtn.hidden = true;
+      } else if (hasDevice) {
+        const labels = state.credentials
+          .map((c) => c.device_label || 'Perangkat terdaftar')
+          .slice(0, 2)
+          .join(', ');
+        $('#device-text').textContent =
+          `Sidik jari aktif: ${labels}. Absen memakai sidik jari perangkat ini.`;
+        regBtn.hidden = false;
+        regBtn.textContent = 'Daftarkan perangkat lain';
+      } else {
+        $('#device-text').textContent =
+          'Belum ada sidik jari terdaftar di akun ini. Daftarkan sekali, lalu absen bisa dipakai.';
+        regBtn.hidden = false;
+        regBtn.textContent = 'Daftarkan perangkat ini';
+      }
+    }
+
+    /* ---------------- muat data ---------------- */
+
+    async function loadBranch() {
+      if (!state.employee?.branch_id) {
+        state.branch = null;
+        return;
+      }
+      const result = await getBranch(state.employee.branch_id);
+      state.branch = result.ok ? result.data : null;
+      if (state.branch?.timezone) state.tz = state.branch.timezone;
+    }
+
+    async function load() {
+      const date = todayInTz();
+      const [day, creds] = await Promise.all([
+        getAttendanceDay(state.employee.id, date),
+        listMyCredentials(state.employee.id),
+      ]);
+
+      state.day = day.ok ? day.data : null;
+      state.credentials = creds.ok ? creds.data : [];
+
+      if (!day.ok) showMessage($('#punch-msg'), day.message, 'error');
+      if (!creds.ok) showMessage($('#punch-msg'), creds.message, 'error');
+
+      paint();
+    }
+
+    /* ---------------- lokasi ---------------- */
+
+    function getPosition() {
+      return new Promise((resolve, reject) => {
+        if (!('geolocation' in navigator)) {
+          reject(new Error('HP ini belum mendukung pengambilan lokasi.'));
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve(pos.coords),
+          (err) => {
+            const message = err.code === err.PERMISSION_DENIED
+              ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser.'
+              : 'Lokasi tidak terbaca. Pindah ke area terbuka lalu coba lagi.';
+            reject(new Error(message));
+          },
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+        );
+      });
+    }
+
+    /* ---------------- absen ---------------- */
+
+    async function doPunch() {
+      if (state.busy) return;
+
+      const day = state.day;
+      const type = !day?.first_check_in_at ? 'check_in'
+        : !day?.last_check_out_at ? 'check_out' : null;
+      if (!type) return;
+
+      const msg = $('#punch-msg');
+      const btn = $('#btn-punch');
+      const sub = $('#punch-sub');
+      clearMessage(msg);
+
+      state.busy = true;
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+
+      try {
+        sub.textContent = 'Mengambil lokasi…';
+        const coords = await getPosition();
+
+        sub.textContent = 'Menunggu sidik jari…';
+        const bio = await verifyFingerprint(state.credentials.map((c) => c.credential_id));
+        if (!bio.ok) {
+          showMessage(msg, bio.message, 'error');
+          return;
+        }
+
+        const device = state.credentials.find((c) => c.credential_id === bio.credentialId);
+        if (!device) {
+          showMessage(msg, 'Sidik jari ini belum terdaftar untuk akunmu. Daftarkan perangkat dulu di bawah.', 'error');
+          return;
+        }
+
+        sub.textContent = 'Mencatat absen…';
+        const result = await punch(type, {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          accuracyM: coords.accuracy,
+          credentialId: device.id,
+          deviceLabel: device.device_label,
+        });
+
+        if (!result.ok) {
+          showMessage(msg, result.message, 'error');
+          return;
+        }
+
+        toast(type === 'check_in' ? 'Absen masuk tercatat.' : 'Absen pulang tercatat.');
+        state.busy = false;
+        btn.classList.remove('is-busy');
+        await load();
+      } catch (err) {
+        showMessage(msg, err.message || 'Absen gagal dikirim. Coba lagi.', 'error');
+      } finally {
+        state.busy = false;
+        btn.classList.remove('is-busy');
+        paint();
+      }
+    }
+
+    $('#btn-punch').addEventListener('click', doPunch);
+
+    /* ---------------- daftarkan perangkat ---------------- */
+
+    $('#btn-register').addEventListener('click', async () => {
+      const btn = $('#btn-register');
+      const msg = $('#device-msg');
+      clearMessage(msg);
+      setBusy(btn, true, 'Menunggu sidik jari…');
+
+      let result;
+      try {
+        result = await registerFingerprint(state.employee.id, deviceLabel());
+      } finally {
+        setBusy(btn, false);
+      }
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      showMessage(msg, 'Sidik jari terdaftar. Sekarang absen sudah bisa dipakai.', 'ok');
+      await load();
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = 'login.html';
+        return;
+      }
+      await signOut('login.html');
+    });
+
+    (async () => {
+      if (!isConfigured) {
+        $('#punch-title').textContent = 'Mode tampilan';
+        $('#punch-text').textContent = 'Hubungkan dulu ke database untuk memakai absen.';
+        $('#punch-label').textContent = 'Absen belum siap';
+        $('#punch-sub').textContent = '';
+        $('#device-text').textContent = 'Belum tersambung ke database.';
+        return;
+      }
+
+      const session = await requireSession();
+      if (!session) return;                 // sedang dialihkan ke halaman masuk
+
+      state.employee = session.employee;
+      if (!state.employee) {
+        $('#punch-title').textContent = 'Data karyawan tidak ditemukan';
+        $('#punch-text').textContent = 'Hubungi admin untuk melengkapi data karyawanmu.';
+        return;
+      }
+
+      // Admin perusahaan (atau siapa pun yang ditandai tidak ikut absen) tidak
+      // punya kewajiban absen. Server juga menolak, ini hanya supaya layarnya jelas.
+      if (state.employee.is_attendee === false) {
+        $('#punch-title').textContent = 'Tidak ikut absensi';
+        $('#punch-text').textContent =
+          'Akun admin perusahaan tidak dihitung dalam absensi. Bila memang ikut bekerja ' +
+          'shift, admin bisa menyalakan "ikut absen" di halaman karyawan.';
+        $('#btn-punch').disabled = true;
+        $('#punch-label').textContent = 'Tidak ikut absen';
+        $('#punch-sub').textContent = '';
+        $('#device-card').hidden = true;
+        $('#geo-hint').hidden = true;
+        return;
+      }
+
+      await loadBranch();
+      await load();
+    })();
+  </script>
+</body>
+</html>

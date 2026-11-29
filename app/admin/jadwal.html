@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Jadwal shift · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Jadwal</p>
+        <h1 class="hero__title">Jadwal shift</h1>
+        <p class="hero__text" id="hero-text">Memuat jadwal…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Pilih karyawan</h2>
+        <p class="card__text">
+          Pilih satu karyawan, lalu atur harinya. Yang tidak diubah otomatis mengikuti
+          jam kerja tetapnya.
+        </p>
+
+        <div class="field" style="margin-top:14px">
+          <label class="field__label" for="jad-employee">Karyawan</label>
+          <select class="input" id="jad-employee"></select>
+        </div>
+
+        <div class="field__row" style="margin-top:12px;align-items:center">
+          <button class="btn btn--ghost btn--sm" type="button" id="btn-prev">← Minggu lalu</button>
+          <button class="btn btn--text btn--sm" type="button" id="btn-today">Minggu ini</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="btn-next">Minggu depan →</button>
+        </div>
+        <p class="hint" id="week-label" style="text-align:center;margin-top:6px"></p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Jadwal 7 hari</h2>
+        <div id="day-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Cara kerjanya</h2>
+        <p class="card__text">
+          «Ikut jam kerja tetap» berarti karyawan memakai jam kerja yang terpasang di
+          halaman Karyawan. Pilih shift lain hanya untuk hari yang berbeda, atau tandai
+          <strong>Libur</strong> untuk hari yang tidak masuk.
+        </p>
+        <a class="btn btn--ghost btn--block" href="jam-kerja.html" style="margin-top:12px">
+          Atur jam kerja &amp; shift
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import {
+      listEmployees, listBranches, listShifts, listShiftAssignments, saveShiftAssignment,
+    } from '../assets/js/api.js';
+    import { $, toast, showDemoBanners } from '../assets/js/ui.js';
+
+    const DAY_NAME = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+    const state = {
+      employees: [],
+      branches: [],
+      shifts: [],
+      assignments: new Map(),   // `${employee_id}|${YYYY-MM-DD}` -> row
+      weekStart: null,
+      employeeId: null,
+      role: null,
+    };
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const addDays = (d, n) => {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      x.setDate(x.getDate() + n);
+      return x;
+    };
+
+    function mondayOf(date) {
+      const x = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const offset = (x.getDay() + 6) % 7;   // Senin = 0
+      return addDays(x, -offset);
+    }
+
+    const timeText = (value) => String(value ?? '').slice(0, 5).replace(':', '.');
+    const shiftLabel = (shift) => (shift
+      ? `${shift.name} · ${timeText(shift.start_time)}–${timeText(shift.end_time)}`
+      : '');
+
+    const shortDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
+    const longDate = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric', month: 'short', year: 'numeric',
+    });
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const keyOf = (employeeId, iso) => `${employeeId}|${iso}`;
+
+    state.weekStart = mondayOf(new Date());
+
+    showDemoBanners();
+
+    /* ---------------- muat data ---------------- */
+
+    async function refresh() {
+      const from = isoDate(state.weekStart);
+      const to = isoDate(addDays(state.weekStart, 6));
+
+      const [emps, branches, shifts, rows] = await Promise.all([
+        listEmployees(), listBranches(), listShifts(), listShiftAssignments(from, to),
+      ]);
+
+      if (!emps.ok) {
+        $('#day-list').innerHTML = `<p class="empty">${esc(emps.message)}</p>`;
+        $('#hero-text').textContent = 'Jadwal belum bisa dimuat.';
+        return;
+      }
+
+      state.employees = emps.data.filter((e) => e.is_active);
+      state.branches = branches.ok ? branches.data : [];
+      state.shifts = shifts.ok ? shifts.data : [];
+      state.assignments = new Map();
+
+      if (rows.ok) {
+        for (const row of rows.data) {
+          state.assignments.set(keyOf(row.employee_id, row.work_date), row);
+        }
+      }
+
+      if (!state.employeeId || !state.employees.some((e) => e.id === state.employeeId)) {
+        state.employeeId = state.employees[0]?.id ?? null;
+      }
+
+      paintEmployees();
+      paintWeek();
+    }
+
+    function paintEmployees() {
+      const select = $('#jad-employee');
+      const branchName = new Map(state.branches.map((b) => [b.id, b.name]));
+
+      if (!state.employees.length) {
+        select.innerHTML = '<option value="">Belum ada karyawan aktif</option>';
+        select.disabled = true;
+        return;
+      }
+
+      select.disabled = false;
+      select.innerHTML = state.employees.map((emp) => {
+        const branch = branchName.get(emp.branch_id);
+        return `<option value="${esc(emp.id)}">${esc(emp.full_name)}${
+          branch ? ` — ${esc(branch)}` : ''}</option>`;
+      }).join('');
+
+      select.value = state.employeeId ?? '';
+    }
+
+    function paintWeek() {
+      const start = state.weekStart;
+      const end = addDays(start, 6);
+      $('#week-label').textContent =
+        `${shortDate.format(start)} – ${longDate.format(end)}`;
+
+      paintDays();
+    }
+
+    function paintDays() {
+      const emp = state.employees.find((e) => e.id === state.employeeId);
+      const list = $('#day-list');
+
+      if (!emp) {
+        list.innerHTML = '<p class="empty">Tambahkan karyawan dulu di halaman Karyawan.</p>';
+        $('#hero-text').textContent = 'Belum ada karyawan aktif.';
+        return;
+      }
+
+      const shiftById = new Map(state.shifts.map((s) => [s.id, s]));
+      const fallback = shiftById.get(emp.default_shift_id) ?? null;
+      const defaultLabel = fallback
+        ? `Ikut jam kerja tetap (${shiftLabel(fallback)})`
+        : 'Ikut jam kerja tetap perusahaan';
+
+      const shiftOptions = state.shifts.map((shift) =>
+        `<option value="${esc(shift.id)}"${shift.is_active ? '' : ' disabled'}>${
+          esc(shiftLabel(shift))}${shift.is_active ? '' : ' (nonaktif)'}</option>`,
+      ).join('');
+
+      let custom = 0;
+
+      list.innerHTML = Array.from({ length: 7 }, (_, index) => {
+        const date = addDays(state.weekStart, index);
+        const iso = isoDate(date);
+        const row = state.assignments.get(keyOf(emp.id, iso));
+
+        let value = 'default';
+        if (row) {
+          custom += 1;
+          value = row.is_day_off ? 'off' : (row.shift_id || 'default');
+        }
+
+        const dayOff = value === 'off';
+        const dayColor = dayOff ? '#b42318' : 'inherit';
+
+        return `
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef0f4">
+            <div style="min-width:92px">
+              <strong style="font-size:14px;color:${dayColor}">${DAY_NAME[index]}</strong>
+              <div class="emp__meta" style="margin:2px 0 0">${esc(shortDate.format(date))}</div>
+            </div>
+            <select class="input" data-date="${iso}"
+                    aria-label="Jadwal ${esc(DAY_NAME[index])} ${esc(shortDate.format(date))}"
+                    style="flex:1;height:42px;font-size:14px;border-radius:10px">
+              <option value="default"${value === 'default' ? ' selected' : ''}>${esc(defaultLabel)}</option>
+              <option value="off"${dayOff ? ' selected' : ''}>Libur</option>
+              ${shiftOptions}
+            </select>
+          </div>`;
+      }).join('');
+
+      $('#hero-text').textContent = custom
+        ? `${custom} hari diatur khusus · sisanya ikut jam kerja tetap.`
+        : `${emp.full_name} mengikuti jam kerja tetap sepanjang minggu ini.`;
+    }
+
+    /* ---------------- aksi ---------------- */
+
+    $('#jad-employee').addEventListener('change', (event) => {
+      state.employeeId = event.target.value || null;
+      paintDays();
+    });
+
+    $('#btn-prev').addEventListener('click', async () => {
+      state.weekStart = addDays(state.weekStart, -7);
+      await refresh();
+    });
+
+    $('#btn-next').addEventListener('click', async () => {
+      state.weekStart = addDays(state.weekStart, 7);
+      await refresh();
+    });
+
+    $('#btn-today').addEventListener('click', async () => {
+      state.weekStart = mondayOf(new Date());
+      await refresh();
+    });
+
+    $('#day-list').addEventListener('change', async (event) => {
+      const select = event.target.closest('[data-date]');
+      if (!select || !state.employeeId) return;
+
+      const workDate = select.dataset.date;
+      const value = select.value;
+      const previous = state.assignments.get(keyOf(state.employeeId, workDate));
+      const payload = value === 'default'
+        ? { employeeId: state.employeeId, workDate, reset: true }
+        : value === 'off'
+          ? { employeeId: state.employeeId, workDate, isDayOff: true }
+          : { employeeId: state.employeeId, workDate, shiftId: value };
+
+      select.disabled = true;
+      const result = await saveShiftAssignment(payload);
+      select.disabled = false;
+
+      if (!result.ok) {
+        toast(result.message);
+        paintDays();
+        return;
+      }
+
+      if (value === 'default') {
+        state.assignments.delete(keyOf(state.employeeId, workDate));
+        toast('Dikembalikan ke jam kerja tetap.');
+      } else {
+        state.assignments.set(keyOf(state.employeeId, workDate), {
+          employee_id: state.employeeId,
+          work_date: workDate,
+          shift_id: result.data.shift_id,
+          is_day_off: result.data.is_day_off,
+          note: null,
+          id: result.data.assignment_id ?? previous?.id ?? null,
+        });
+        toast(value === 'off'
+          ? 'Ditandai libur.'
+          : `Jadwal diubah ke ${result.data.shift_name}.`);
+      }
+
+      paintDays();
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#day-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        return;
+      }
+
+      const role = session.employee?.role;
+      if (!['hr_admin', 'company_admin', 'supervisor'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      state.role = role;
+      await refresh();
+    })();
+  </script>
+</body>
+</html>
