@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Gaji karyawan · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">Admin</p>
+        <h1 class="hero__title">Gaji karyawan</h1>
+        <p class="hero__text" id="hero-text">Memuat data gaji…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Kenapa perlu diisi?</h2>
+        <p class="card__text">
+          Upah lembur dihitung dari <strong>gaji pokok + tunjangan tetap</strong> dibagi 173.
+          Tanpa angka ini, upah lembur setiap karyawan akan tercatat nol dan slip gaji
+          tidak bisa dibuat.
+        </p>
+        <p class="card__text" style="margin-top:10px">
+          Gaji lama tidak ditimpa. Saat menaikkan gaji, masa berlaku gaji sebelumnya
+          ditutup otomatis, sehingga slip periode lama tetap memakai angka yang dulu.
+        </p>
+      </section>
+
+      <section class="card" id="form-card">
+        <h2 class="card__title">Atur gaji</h2>
+
+        <form id="form-salary" novalidate style="margin-top:14px">
+          <div class="field">
+            <label class="field__label" for="sal-emp">Karyawan</label>
+            <select class="input" id="sal-emp"></select>
+            <p class="hint" id="sal-current">Pilih karyawan untuk melihat gaji yang berlaku sekarang.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="sal-base">Gaji pokok (Rp)</label>
+            <input class="input" id="sal-base" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="Contoh: 5.000.000">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="sal-allowance">Tunjangan tetap (Rp)</label>
+            <input class="input" id="sal-allowance" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="Contoh: 500.000">
+            <p class="hint">Tunjangan yang selalu sama setiap bulan. Bonus tidak dihitung di sini.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="sal-from">Berlaku mulai</label>
+            <input class="input" id="sal-from" type="date">
+            <p class="hint">Gaji sebelumnya otomatis berakhir sehari sebelum tanggal ini.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="sal-note">Catatan (opsional)</label>
+            <input class="input" id="sal-note" type="text" autocomplete="off"
+                   placeholder="Contoh: kenaikan tahunan 2026">
+          </div>
+
+          <div class="card" style="background:#f8fafc;margin:14px 0 0">
+            <dl class="facts">
+              <div class="fact"><dt>Gaji bulanan</dt><dd id="sal-total">—</dd></div>
+              <div class="fact"><dt>Upah per jam lembur</dt><dd id="sal-hourly">—</dd></div>
+            </dl>
+          </div>
+
+          <p class="form-msg" id="salary-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save" style="margin-top:12px">
+            Simpan gaji
+          </button>
+        </form>
+      </section>
+
+      <section class="card" id="history-card" hidden>
+        <h2 class="card__title">Riwayat gaji karyawan ini</h2>
+        <div id="history-list"></div>
+      </section>
+
+      <section class="card" id="policy-card">
+        <h2 class="card__title">Rate potongan kehadiran</h2>
+        <p class="card__text">
+          Setiap perusahaan punya aturan sendiri soal telat dan tidak masuk. Angka
+          di sini dipakai saat gaji satu periode dihitung: menit telat, pulang lebih
+          awal, dan tidak masuk tanpa kabar.
+        </p>
+        <p class="card__text" style="margin-top:10px">
+          Upah sejam lembur tetap <strong>1/173</strong> dari gaji, karena itu aturan
+          pemerintah dan sama untuk semua perusahaan. Yang berbeda per perusahaan
+          adalah potongan kehadiran di bawah ini.
+        </p>
+
+        <form id="form-policy" novalidate style="margin-top:14px">
+          <div class="field">
+            <label class="field__label" for="pol-grace">Masa tenggang telat (menit)</label>
+            <input class="input" id="pol-grace" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="Contoh: 10">
+            <p class="hint">Telat di bawah angka ini belum dianggap telat.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pol-late">Potongan telat (Rp per menit)</label>
+            <input class="input" id="pol-late" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="Contoh: 2.000">
+            <p class="hint">Isi 0 bila telat hanya dicatat, tidak dipotong.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pol-cap">Batas potongan telat sehari (%)</label>
+            <input class="input" id="pol-cap" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="Contoh: 100">
+            <p class="hint">Dihitung dari upah sehari (gaji ÷ 30). 100% = paling banyak satu hari upah.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pol-early">Potongan pulang lebih awal (Rp per menit)</label>
+            <input class="input" id="pol-early" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="Contoh: 0">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pol-absent">Potongan tidak masuk (× upah sehari)</label>
+            <input class="input" id="pol-absent" type="text" inputmode="decimal"
+                   autocomplete="off" placeholder="Contoh: 1">
+            <p class="hint">1 = sepotong satu hari upah. Isi 0 bila tanpa potongan.</p>
+          </div>
+
+          <div class="field__row">
+            <label class="field__label" for="pol-missing">Absen tanpa kabar dihitung tidak masuk</label>
+            <input type="checkbox" id="pol-missing" style="width:22px;height:22px" checked>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pol-from">Berlaku mulai</label>
+            <input class="input" id="pol-from" type="date">
+            <p class="hint">Periode gaji sebelum tanggal ini tetap memakai rate lama.</p>
+          </div>
+
+          <div class="card" style="background:#f8fafc;margin:14px 0 0">
+            <dl class="facts">
+              <div class="fact"><dt>Contoh: telat 30 menit</dt><dd id="pol-preview-late">—</dd></div>
+              <div class="fact"><dt>Tidak masuk sehari</dt><dd id="pol-preview-absent">—</dd></div>
+            </dl>
+          </div>
+
+          <p class="form-msg" id="policy-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save-policy" style="margin-top:12px">
+            Simpan rate kehadiran
+          </button>
+        </form>
+
+        <div id="policy-current" style="margin-top:14px"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Daftar karyawan</h2>
+        <div id="salary-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Sudah selesai?</h2>
+        <p class="card__text">
+          Gaji hanya perlu diperbarui saat ada kenaikan atau karyawan baru. Setelah
+          terisi, lembur dan slip gaji bisa dihitung dengan benar.
+        </p>
+        <a class="btn btn--primary btn--block" href="libur.html" style="margin-top:12px">
+          Lanjut atur hari libur
+        </a>
+        <a class="btn btn--ghost btn--block" href="karyawan.html" style="margin-top:8px">
+          Kembali ke daftar karyawan
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import {
+      listEmployees, listCompensations, saveCompensation,
+      listAttendancePolicies, policyOn, saveAttendancePolicy,
+    } from '../assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
+
+    const state = {
+      employees: [],
+      compensations: [],
+      policies: [],
+      role: null,
+      companyId: null,
+      userId: null,
+      selectedId: null,
+    };
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const rupiah = (value) => {
+      const n = Number(value ?? 0);
+      if (!Number.isFinite(n)) return '—';
+      return n.toLocaleString('id-ID', {
+        style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
+      });
+    };
+
+    const todayIso = () => {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+
+    const dateText = (iso) => {
+      if (!iso) return '';
+      const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    };
+
+    /** Angka dari isian "5.000.000" atau "5000000". */
+    const parseMoney = (raw) => {
+      const digits = String(raw ?? '').replace(/[^\d]/g, '');
+      if (!digits) return 0;
+      return Number(digits);
+    };
+
+    /** Gaji yang berlaku hari ini untuk satu karyawan. */
+    function currentFor(employeeId) {
+      const today = todayIso();
+      return state.compensations
+        .filter((row) => row.employee_id === employeeId
+          && String(row.effective_from).slice(0, 10) <= today
+          && (!row.effective_to || String(row.effective_to).slice(0, 10) >= today))
+        .sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from)))[0] ?? null;
+    }
+
+    const historyFor = (employeeId) =>
+      state.compensations.filter((row) => row.employee_id === employeeId);
+
+    /** Angka desimal dari isian (boleh pakai koma). */
+    const parseDecimal = (raw) => {
+      const cleaned = String(raw ?? '').replace(',', '.').replace(/[^\d.]/g, '');
+      if (!cleaned) return 0;
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    showDemoBanners();
+
+    /* ---------------- muat & gambar ---------------- */
+
+    async function refresh() {
+      const [employees, compensations, policies] = await Promise.all([
+        listEmployees(),
+        listCompensations(),
+        listAttendancePolicies(),
+      ]);
+
+      if (!employees.ok) {
+        $('#salary-list').innerHTML = `<p class="empty">${esc(employees.message)}</p>`;
+        $('#hero-text').textContent = 'Daftar karyawan belum bisa dimuat.';
+        return;
+      }
+
+      state.employees = employees.data.filter((e) => e.is_active);
+      state.compensations = compensations.ok ? compensations.data : [];
+      state.policies = policies.ok ? policies.data : [];
+
+      const withSalary = state.employees.filter((e) => currentFor(e.id)).length;
+      $('#hero-text').textContent = state.employees.length
+        ? `${withSalary} dari ${state.employees.length} karyawan aktif sudah punya gaji berlaku.`
+        : 'Belum ada karyawan aktif.';
+
+      paintEmployees();
+      paintSelect();
+      paintHistory();
+      paintPreview();
+      paintPolicy();
+      paintPolicyPreview();
+    }
+
+    function paintEmployees() {
+      if (!state.employees.length) {
+        $('#salary-list').innerHTML =
+          '<p class="empty">Belum ada karyawan aktif. Tambahkan karyawan lebih dulu.</p>';
+        return;
+      }
+
+      $('#salary-list').innerHTML = state.employees.map((employee) => {
+        const current = currentFor(employee.id);
+        const badge = current
+          ? `<span class="badge badge--ok">${esc(rupiah(current.monthly_wage))}</span>`
+          : '<span class="badge badge--wait">Belum diatur</span>';
+
+        const meta = current
+          ? `berlaku sejak ${esc(dateText(current.effective_from))}`
+            + ` · upah lembur ${esc(rupiah(Math.round(Number(current.monthly_wage) / 173)))}/jam`
+          : 'Lembur karyawan ini belum bisa dihitung.';
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc((employee.full_name || '?').slice(0, 2).toUpperCase())}</div>
+            <div class="emp__body">
+              <div class="emp__name">${esc(employee.full_name)}</div>
+              <p class="emp__meta">${esc(employee.position || 'Tanpa jabatan')} · ${meta}</p>
+              <p class="emp__meta">${badge}</p>
+              <div class="emp__actions">
+                <button class="btn btn--ghost btn--sm" data-pick="${esc(employee.id)}">Atur gaji</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function paintSelect() {
+      const select = $('#sal-emp');
+      const previous = state.selectedId || select.value;
+
+      select.innerHTML = '<option value="">Pilih karyawan…</option>' + state.employees.map((e) =>
+        `<option value="${esc(e.id)}">${esc(e.full_name)}</option>`,
+      ).join('');
+
+      if (previous && state.employees.some((e) => e.id === previous)) {
+        select.value = previous;
+        state.selectedId = previous;
+      }
+    }
+
+    function paintPreview() {
+      const base = parseMoney($('#sal-base').value);
+      const allowance = parseMoney($('#sal-allowance').value);
+      const total = base + allowance;
+
+      $('#sal-total').textContent = base || allowance ? rupiah(total) : '—';
+      $('#sal-hourly').textContent = total > 0
+        ? `${rupiah(Math.round(total / 173))} / jam`
+        : '—';
+    }
+
+    function paintHistory() {
+      const card = $('#history-card');
+      const employeeId = state.selectedId;
+
+      if (!employeeId) {
+        card.hidden = true;
+        return;
+      }
+
+      const rows = historyFor(employeeId);
+      if (!rows.length) {
+        card.hidden = true;
+        return;
+      }
+
+      card.hidden = false;
+      $('#history-list').innerHTML = rows.map((row) => {
+        const period = row.effective_to
+          ? `${dateText(row.effective_from)} – ${dateText(row.effective_to)}`
+          : `${dateText(row.effective_from)} – sekarang`;
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">Rp</div>
+            <div class="emp__body">
+              <div class="emp__name">${esc(rupiah(row.monthly_wage))}</div>
+              <p class="emp__meta">${esc(period)}</p>
+              <p class="emp__meta">
+                pokok ${esc(rupiah(row.base_salary))} · tunjangan ${esc(rupiah(row.fixed_allowance))}
+                ${row.note ? ` · ${esc(row.note)}` : ''}
+              </p>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ---------------- rate potongan kehadiran ---------------- */
+
+    const policyPeriod = (row) => (row.effective_to
+      ? `${dateText(row.effective_from)} – ${dateText(row.effective_to)}`
+      : `${dateText(row.effective_from)} – sekarang`);
+
+    /** Ringkasan angka rate yang sedang berlaku hari ini + riwayat versinya. */
+    function paintPolicy() {
+      const active = policyOn(state.policies, todayIso());
+      const current = $('#policy-current');
+
+      if (!active) {
+        current.innerHTML = '<p class="empty">Rate kehadiran belum diatur.</p>';
+        return;
+      }
+
+      const others = state.policies.filter((row) => row.id !== active.id);
+
+      current.innerHTML = `
+        <div class="emp">
+          <div class="emp__avatar" aria-hidden="true">%</div>
+          <div class="emp__body">
+            <div class="emp__name">Berlaku sekarang</div>
+            <p class="emp__meta">Mulai ${esc(dateText(active.effective_from))}</p>
+            <p class="emp__meta">
+              tenggang ${esc(String(active.late_grace_minutes))} menit
+              · telat ${esc(rupiah(active.late_penalty_per_minute))}/menit
+              (maks ${esc(String(Number(active.late_penalty_cap_percent)))}% upah sehari)
+              · pulang cepat ${esc(rupiah(active.early_leave_penalty_per_minute))}/menit
+              · tidak masuk ${esc(String(Number(active.absent_penalty_daily_multiplier)))}× upah sehari
+            </p>
+          </div>
+        </div>`
+        + (others.length
+          ? '<p class="hint" style="margin-top:10px">Versi sebelumnya</p>' + others.map((row) => `
+            <div class="emp">
+              <div class="emp__avatar" aria-hidden="true">%</div>
+              <div class="emp__body">
+                <div class="emp__name">${esc(policyPeriod(row))}</div>
+                <p class="emp__meta">
+                  telat ${esc(rupiah(row.late_penalty_per_minute))}/menit
+                  · tidak masuk ${esc(String(Number(row.absent_penalty_daily_multiplier)))}× upah sehari
+                </p>
+              </div>
+            </div>`).join('')
+          : '');
+    }
+
+    /** Isi form dengan angka rate yang berlaku hari ini. */
+    function fillPolicyForm() {
+      const active = policyOn(state.policies, todayIso());
+      $('#pol-grace').value = String(active?.late_grace_minutes ?? 10);
+      $('#pol-late').value = String(Math.round(Number(active?.late_penalty_per_minute ?? 0)));
+      $('#pol-cap').value = String(Number(active?.late_penalty_cap_percent ?? 100));
+      $('#pol-early').value = String(Math.round(Number(active?.early_leave_penalty_per_minute ?? 0)));
+      $('#pol-absent').value = String(Number(active?.absent_penalty_daily_multiplier ?? 1));
+      $('#pol-missing').checked = active?.missing_punch_counts_as_absent ?? true;
+      $('#pol-from').value = todayIso();
+    }
+
+    /** Contoh potongan memakai gaji karyawan yang sedang dipilih. */
+    function paintPolicyPreview() {
+      const lateRate = parseMoney($('#pol-late').value);
+      const cap = parseDecimal($('#pol-cap').value);
+      const absentMult = parseDecimal($('#pol-absent').value);
+
+      const current = state.selectedId ? currentFor(state.selectedId) : null;
+      const daily = current ? Number(current.monthly_wage) / 30 : 0;
+
+      if (!daily) {
+        $('#pol-preview-late').textContent = 'Pilih karyawan dulu';
+        $('#pol-preview-absent').textContent = 'Pilih karyawan dulu';
+        return;
+      }
+
+      const lateDeduction = Math.min(30 * lateRate, daily * cap / 100);
+      $('#pol-preview-late').textContent = rupiah(Math.round(lateDeduction));
+      $('#pol-preview-absent').textContent = rupiah(Math.round(absentMult * daily));
+    }
+
+    function pickEmployee(employeeId) {
+      state.selectedId = employeeId;
+      $('#sal-emp').value = employeeId;
+
+      const current = currentFor(employeeId);
+      if (current) {
+        $('#sal-current').textContent =
+          `Gaji berlaku sekarang: ${rupiah(current.monthly_wage)} sejak ${dateText(current.effective_from)}. `
+          + 'Isi di bawah untuk mengubahnya.';
+        $('#sal-base').value = String(Math.round(Number(current.base_salary)));
+        $('#sal-allowance').value = String(Math.round(Number(current.fixed_allowance)));
+      } else {
+        $('#sal-current').textContent =
+          'Karyawan ini belum punya gaji. Isi gaji pokok dan tunjangan tetapnya.';
+        $('#sal-base').value = '';
+        $('#sal-allowance').value = '';
+      }
+
+      $('#sal-from').value = todayIso();
+      $('#sal-note').value = '';
+      paintPreview();
+      paintHistory();
+      paintPolicyPreview();
+    }
+
+    /* ---------------- form ---------------- */
+
+    $('#sal-base').addEventListener('input', paintPreview);
+    $('#sal-allowance').addEventListener('input', paintPreview);
+
+    $('#sal-emp').addEventListener('change', (event) => {
+      const id = event.target.value;
+      clearMessage($('#salary-msg'));
+      if (!id) {
+        state.selectedId = null;
+        $('#sal-current').textContent = 'Pilih karyawan untuk melihat gaji yang berlaku sekarang.';
+        $('#sal-base').value = '';
+        $('#sal-allowance').value = '';
+        paintPreview();
+        paintHistory();
+        return;
+      }
+      pickEmployee(id);
+    });
+
+    $('#form-salary').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const employeeId = $('#sal-emp').value || state.selectedId;
+      const baseSalary = parseMoney($('#sal-base').value);
+      const fixedAllowance = parseMoney($('#sal-allowance').value);
+      const effectiveFrom = $('#sal-from').value;
+      const note = $('#sal-note').value.trim();
+      const msg = $('#salary-msg');
+      clearMessage(msg);
+
+      if (!employeeId) {
+        showMessage(msg, 'Pilih karyawan lebih dulu.', 'error');
+        $('#sal-emp').focus();
+        return;
+      }
+      if (!baseSalary && !fixedAllowance) {
+        showMessage(msg, 'Isi gaji pokok atau tunjangan tetap.', 'error');
+        $('#sal-base').focus();
+        return;
+      }
+      if (!effectiveFrom) {
+        showMessage(msg, 'Tanggal berlaku belum diisi.', 'error');
+        $('#sal-from').focus();
+        return;
+      }
+
+      const btn = $('#btn-save');
+      setBusy(btn, true, 'Menyimpan…');
+
+      const result = await saveCompensation({
+        companyId: state.companyId,
+        employeeId,
+        userId: state.userId,
+        baseSalary,
+        fixedAllowance,
+        effectiveFrom,
+        note,
+      });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      const employee = state.employees.find((e) => e.id === employeeId);
+      toast(`Gaji ${employee?.full_name ?? 'karyawan'} disimpan.`);
+
+      state.selectedId = employeeId;
+      await refresh();
+      pickEmployee(employeeId);
+    });
+
+    ['#pol-grace', '#pol-late', '#pol-cap', '#pol-early', '#pol-absent'].forEach((id) => {
+      $(id).addEventListener('input', paintPolicyPreview);
+    });
+
+    $('#form-policy').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const msg = $('#policy-msg');
+      clearMessage(msg);
+
+      const effectiveFrom = $('#pol-from').value;
+      const lateGraceMinutes = Math.round(parseDecimal($('#pol-grace').value));
+      const latePenaltyPerMinute = parseMoney($('#pol-late').value);
+      const lateCapPercent = parseDecimal($('#pol-cap').value);
+      const earlyLeavePenaltyPerMinute = parseMoney($('#pol-early').value);
+      const absentDailyMultiplier = parseDecimal($('#pol-absent').value);
+      const missingPunchCountsAsAbsent = $('#pol-missing').checked;
+
+      if (lateGraceMinutes < 0) {
+        showMessage(msg, 'Masa tenggang tidak boleh negatif.', 'error');
+        $('#pol-grace').focus();
+        return;
+      }
+      if (lateCapPercent < 0 || lateCapPercent > 100) {
+        showMessage(msg, 'Batas potongan telat diisi 0–100 persen.', 'error');
+        $('#pol-cap').focus();
+        return;
+      }
+      if (absentDailyMultiplier < 0) {
+        showMessage(msg, 'Potongan tidak masuk tidak boleh negatif.', 'error');
+        $('#pol-absent').focus();
+        return;
+      }
+      if (!effectiveFrom) {
+        showMessage(msg, 'Tanggal berlaku belum diisi.', 'error');
+        $('#pol-from').focus();
+        return;
+      }
+
+      const btn = $('#btn-save-policy');
+      setBusy(btn, true, 'Menyimpan…');
+
+      const result = await saveAttendancePolicy({
+        companyId: state.companyId,
+        effectiveFrom,
+        lateGraceMinutes,
+        latePenaltyPerMinute,
+        lateCapPercent,
+        earlyLeavePenaltyPerMinute,
+        absentDailyMultiplier,
+        missingPunchCountsAsAbsent,
+      });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(`Rate kehadiran berlaku mulai ${dateText(effectiveFrom)}.`);
+      await refresh();
+      fillPolicyForm();
+    });
+
+    $('#salary-list').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-pick]');
+      if (!btn) return;
+
+      pickEmployee(btn.dataset.pick);
+      clearMessage($('#salary-msg'));
+      $('#form-salary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#salary-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-save').disabled = true;
+        return;
+      }
+
+      const role = session.employee?.role;
+      // Gaji hanya untuk HR dan admin perusahaan — supervisor tidak.
+      if (!['hr_admin', 'company_admin'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      state.role = role;
+      state.companyId = session.employee?.company_id ?? null;
+      state.userId = session.session?.user?.id ?? null;
+
+      $('#sal-from').value = todayIso();
+      await refresh();
+      fillPolicyForm();
+    })();
+  </script>
+</body>
+</html>
