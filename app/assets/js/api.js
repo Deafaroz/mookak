@@ -818,6 +818,82 @@ export async function listMyCredentials(employeeId) {
 }
 
 /**
+ * Mencabut perangkat sidik jari/Face ID milik sendiri.
+ * Baris tidak dihapus, hanya ditandai `revoked_at`, sehingga perangkat itu
+ * tidak bisa dipakai absen lagi.
+ */
+export async function revokeMyCredential(credentialId) {
+  const db = await getClient();
+  if (!db) return { ok: false, message: 'Belum tersambung ke database.' };
+
+  const { data, error } = await db
+    .from('webauthn_credentials')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('id', credentialId)
+    .is('revoked_at', null)
+    .select('id')
+    .maybeSingle();
+
+  if (error) {
+    console.error('Gagal mencabut perangkat:', error);
+    return { ok: false, message: errorText(error.code, error.message) };
+  }
+  if (!data) return { ok: false, message: 'Perangkat ini sudah tidak aktif.' };
+  return { ok: true };
+}
+
+/**
+ * Data diri karyawan yang sedang login, lengkap dengan nama cabang, divisi,
+ * jam kerja, dan perusahaan. Dipakai halaman profil.
+ */
+export async function getMyProfile() {
+  const db = await getClient();
+  if (!db) return { ok: false, message: 'Belum tersambung ke database.' };
+
+  const { data: sessionData } = await db.auth.getSession();
+  const userId = sessionData?.session?.user?.id;
+  if (!userId) return { ok: false, message: 'Sesi login tidak ditemukan. Masuk ulang dulu.' };
+
+  const { data, error } = await db
+    .from('employees')
+    .select('id, employee_no, full_name, email, phone, position, role, employment_status, schedule_type, joined_at, is_active, is_attendee, branch_id, department_id, default_shift_id, company_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Gagal membaca data profil:', error);
+    return { ok: false, message: errorText(error.code, error.message) };
+  }
+  if (!data) {
+    return { ok: false, message: 'Data karyawan untuk akun ini tidak ditemukan. Hubungi admin.' };
+  }
+
+  const nameOf = async (table, id) => {
+    if (!id) return null;
+    const { data: row } = await db.from(table).select('name').eq('id', id).maybeSingle();
+    return row?.name ?? null;
+  };
+
+  const [branchName, departmentName, shiftName, companyName] = await Promise.all([
+    nameOf('branches', data.branch_id),
+    nameOf('departments', data.department_id),
+    nameOf('shifts', data.default_shift_id),
+    nameOf('companies', data.company_id),
+  ]);
+
+  return {
+    ok: true,
+    data: {
+      ...data,
+      branch_name: branchName,
+      department_name: departmentName,
+      shift_name: shiftName,
+      company_name: companyName,
+    },
+  };
+}
+
+/**
  * Kirim absen masuk atau pulang.
  * Pemeriksaan jarak ke cabang, jam kerja, dan kredensial dilakukan server.
  */
