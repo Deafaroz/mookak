@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5fa">
+  <title>Koreksi absensi · Absen</title>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 5 8 12l6.5 7"/>
+        </svg>
+      </a>
+      <span class="appbar__spacer"></span>
+      <button class="icon-btn" id="btn-logout" aria-label="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/>
+          <path d="M18 12H9.5M15.5 8.5 19 12l-3.5 3.5"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <p class="demo-banner" hidden>Mode tampilan — belum tersambung ke database.</p>
+
+      <section class="hero">
+        <p class="hero__eyebrow">HR</p>
+        <h1 class="hero__title">Koreksi absensi</h1>
+        <p class="hero__text" id="hero-text">Memuat data absensi…</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Yang berubah &amp; yang tidak</h2>
+        <p class="card__text">
+          Koreksi mengubah <strong>status hari</strong> dan <strong>hitungan menit</strong>
+          (telat, pulang cepat, lembur). Jejak absen asli beserta GPS dan sidik jarinya
+          tetap tersimpan sebagai bukti dan tidak bisa dihapus.
+        </p>
+        <p class="card__text" style="margin-top:10px">
+          Setiap koreksi dicatat lengkap: siapa yang mengubah, nilai sebelum dan sesudah,
+          beserta alasannya. Tanggal yang belum punya catatan sama sekali (misalnya
+          karyawan lupa absen seharian) akan dibuatkan catatan baru.
+        </p>
+      </section>
+
+      <section class="card" id="form-card">
+        <h2 class="card__title">Catat / koreksi absensi</h2>
+
+        <form id="form-correct" novalidate style="margin-top:14px">
+          <div class="field">
+            <label class="field__label" for="kor-emp">Karyawan</label>
+            <select class="input" id="kor-emp"></select>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="kor-date">Tanggal</label>
+            <input class="input" id="kor-date" type="date">
+          </div>
+
+          <p class="hint" id="kor-existing">Pilih karyawan dan tanggal untuk melihat catatan yang ada.</p>
+
+          <div class="field">
+            <label class="field__label" for="kor-status">Status hari</label>
+            <select class="input" id="kor-status"></select>
+          </div>
+
+          <div class="field__row">
+            <div class="field" style="flex:1">
+              <label class="field__label" for="kor-late">Telat (menit)</label>
+              <input class="input" id="kor-late" type="number" inputmode="numeric"
+                     min="0" max="1440" value="0">
+            </div>
+            <div class="field" style="flex:1">
+              <label class="field__label" for="kor-early">Pulang cepat (menit)</label>
+              <input class="input" id="kor-early" type="number" inputmode="numeric"
+                     min="0" max="1440" value="0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="kor-overtime">Lembur (menit)</label>
+            <input class="input" id="kor-overtime" type="number" inputmode="numeric"
+                   min="0" max="1440" value="0">
+            <p class="hint">
+              Lembur yang butuh perhitungan upah sebaiknya tetap lewat pengajuan lembur,
+              supaya aturan pengalinya ikut dihitung.
+            </p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="kor-note">Alasan koreksi</label>
+            <input class="input" id="kor-note" type="text" autocomplete="off"
+                   placeholder="Contoh: lupa absen pulang, HP mati">
+            <p class="hint">Wajib diisi — ini yang tercatat di jejak audit.</p>
+          </div>
+
+          <p class="form-msg" id="correct-msg" role="alert"></p>
+
+          <button class="btn btn--primary btn--block" type="submit" id="btn-save">
+            Simpan koreksi
+          </button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Catatan pada tanggal ini</h2>
+        <div id="day-list">
+          <p class="empty">Memuat…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Sudah selesai?</h2>
+        <p class="card__text">
+          Koreksi biasanya hanya untuk pengecualian. Kalau banyak yang lupa absen,
+          periksa titik lokasi cabang dan jam kerjanya.
+        </p>
+        <a class="btn btn--ghost btn--block" href="perusahaan.html" style="margin-top:12px">
+          Periksa lokasi cabang
+        </a>
+        <a class="btn btn--primary btn--block" href="karyawan.html" style="margin-top:8px">
+          Kembali ke daftar karyawan
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { isConfigured } from '../assets/js/config.js';
+    import { requireSession, signOut } from '../assets/js/auth.js';
+    import { listEmployees, listAttendanceDays, saveAttendanceDay } from '../assets/js/api.js';
+    import { $, toast, setBusy, showMessage, clearMessage, showDemoBanners } from '../assets/js/ui.js';
+
+    const STATUS_TEXT = {
+      scheduled: 'Terjadwal',
+      present: 'Hadir',
+      late: 'Telat',
+      absent: 'Absen tanpa keterangan',
+      on_leave: 'Cuti',
+      sick: 'Sakit',
+      permit: 'Izin',
+      day_off: 'Libur kerja',
+      holiday: 'Hari libur',
+    };
+
+    const STATUS_CLASS = {
+      present: 'badge--ok',
+      late: 'badge--wait',
+      absent: 'badge--off',
+      on_leave: 'badge--wait',
+      sick: 'badge--wait',
+      permit: 'badge--wait',
+      day_off: 'badge--off',
+      holiday: 'badge--off',
+      scheduled: 'badge--off',
+    };
+
+    const state = {
+      employees: [],
+      days: [],
+      role: null,
+    };
+
+    const esc = (text) =>
+      String(text ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[ch]));
+
+    const todayIso = () => {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+
+    const dateText = (iso) => {
+      const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      });
+    };
+
+    const timeText = (ts) => {
+      if (!ts) return '—';
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    };
+
+    const employeeName = (id) =>
+      state.employees.find((e) => e.id === id)?.full_name ?? 'Karyawan';
+
+    const currentDay = () => {
+      const employeeId = $('#kor-emp').value;
+      const date = $('#kor-date').value;
+      if (!employeeId || !date) return null;
+      return state.days.find((d) => d.employee_id === employeeId
+        && String(d.work_date).slice(0, 10) === date) ?? null;
+    };
+
+    showDemoBanners();
+
+    /* ---------------- muat & gambar ---------------- */
+
+    async function loadEmployees() {
+      const result = await listEmployees();
+      if (!result.ok) {
+        $('#day-list').innerHTML = `<p class="empty">${esc(result.message)}</p>`;
+        $('#hero-text').textContent = 'Daftar karyawan belum bisa dimuat.';
+        return false;
+      }
+
+      state.employees = result.data;
+
+      const select = $('#kor-emp');
+      const previous = select.value;
+      const active = state.employees.filter((e) => e.is_active);
+
+      select.innerHTML = '<option value="">Pilih karyawan…</option>' + active.map((e) =>
+        `<option value="${esc(e.id)}">${esc(e.full_name)}</option>`,
+      ).join('');
+
+      if (previous && active.some((e) => e.id === previous)) select.value = previous;
+      return true;
+    }
+
+    async function loadDays() {
+      const date = $('#kor-date').value;
+      if (!date) return;
+
+      const result = await listAttendanceDays(date, date);
+
+      if (!result.ok) {
+        $('#day-list').innerHTML = `<p class="empty">${esc(result.message)}</p>`;
+        return;
+      }
+
+      state.days = result.data;
+      paintList();
+      paintExisting();
+      paintHero();
+    }
+
+    function paintHero() {
+      const date = $('#kor-date').value;
+      const total = state.days.length;
+      const perluPerhatian = state.days.filter(
+        (d) => ['absent', 'late'].includes(d.day_status),
+      ).length;
+
+      $('#hero-text').textContent = date
+        ? `${total} catatan absensi pada ${dateText(date)}`
+          + (perluPerhatian ? ` · ${perluPerhatian} perlu diperiksa.` : '.')
+        : 'Pilih tanggal untuk melihat catatan.';
+    }
+
+    function paintExisting() {
+      const hint = $('#kor-existing');
+      const day = currentDay();
+
+      if (!day) {
+        hint.textContent =
+          'Belum ada catatan untuk karyawan dan tanggal ini. Menyimpan akan membuat catatan baru.';
+        return;
+      }
+
+      hint.textContent = day.is_closed
+        ? 'Catatan tanggal ini sudah ditutup, jadi tidak bisa dikoreksi.'
+        : `Catatan sekarang: ${STATUS_TEXT[day.day_status] ?? day.day_status}`
+          + ` · masuk ${timeText(day.first_check_in_at)}`
+          + ` · pulang ${timeText(day.last_check_out_at)}`
+          + ` · telat ${day.late_minutes} menit`
+          + ` · lembur ${day.overtime_minutes} menit.`;
+    }
+
+    function paintList() {
+      if (!state.days.length) {
+        $('#day-list').innerHTML =
+          '<p class="empty">Belum ada catatan absensi pada tanggal ini.</p>';
+        return;
+      }
+
+      $('#day-list').innerHTML = state.days.map((day) => {
+        const statusLabel = STATUS_TEXT[day.day_status] ?? day.day_status;
+        const badgeClass = STATUS_CLASS[day.day_status] ?? 'badge--off';
+        const closed = day.is_closed
+          ? ' <span class="badge badge--off">Ditutup</span>'
+          : '';
+
+        const meta = [
+          `masuk ${timeText(day.first_check_in_at)}`,
+          `pulang ${timeText(day.last_check_out_at)}`,
+          `telat ${day.late_minutes} menit`,
+          day.early_leave_minutes ? `pulang cepat ${day.early_leave_minutes} menit` : '',
+          day.overtime_minutes ? `lembur ${day.overtime_minutes} menit` : '',
+        ].filter(Boolean).map(esc).join(' · ');
+
+        const action = day.is_closed ? '' : `
+          <div class="emp__actions">
+            <button class="btn btn--ghost btn--sm"
+                    data-edit="${esc(day.employee_id)}" data-date="${esc(String(day.work_date).slice(0, 10))}">
+              Koreksi
+            </button>
+          </div>`;
+
+        return `
+          <div class="emp">
+            <div class="emp__avatar" aria-hidden="true">${esc(timeText(day.first_check_in_at).slice(0, 2) || '–')}</div>
+            <div class="emp__body">
+              <div class="emp__name">
+                ${esc(employeeName(day.employee_id))}
+                <span class="badge ${badgeClass}">${esc(statusLabel)}</span>${closed}
+              </div>
+              <p class="emp__meta">${meta}</p>
+              ${action}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ---------------- isian ---------------- */
+
+    function resetForm(keepEmployee = false) {
+      if (!keepEmployee) $('#kor-emp').value = '';
+      $('#kor-status').value = 'present';
+      $('#kor-late').value = '0';
+      $('#kor-early').value = '0';
+      $('#kor-overtime').value = '0';
+      $('#kor-note').value = '';
+      clearMessage($('#correct-msg'));
+      paintExisting();
+    }
+
+    function fillFrom(day) {
+      $('#kor-status').value = day.day_status;
+      $('#kor-late').value = String(day.late_minutes ?? 0);
+      $('#kor-early').value = String(day.early_leave_minutes ?? 0);
+      $('#kor-overtime').value = String(day.overtime_minutes ?? 0);
+      clearMessage($('#correct-msg'));
+      paintExisting();
+    }
+
+    function fillFromCurrent() {
+      const day = currentDay();
+      if (day) {
+        fillFrom(day);
+      } else {
+        $('#kor-status').value = 'present';
+        $('#kor-late').value = '0';
+        $('#kor-early').value = '0';
+        $('#kor-overtime').value = '0';
+        paintExisting();
+      }
+    }
+
+    /* ---------------- kejadian ---------------- */
+
+    $('#kor-emp').addEventListener('change', fillFromCurrent);
+
+    $('#kor-date').addEventListener('change', async () => {
+      await loadDays();
+      fillFromCurrent();
+    });
+
+    $('#form-correct').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const employeeId = $('#kor-emp').value;
+      const workDate = $('#kor-date').value;
+      const dayStatus = $('#kor-status').value;
+      const lateMinutes = Number($('#kor-late').value || 0);
+      const earlyLeaveMinutes = Number($('#kor-early').value || 0);
+      const overtimeMinutes = Number($('#kor-overtime').value || 0);
+      const note = $('#kor-note').value.trim();
+      const msg = $('#correct-msg');
+      clearMessage(msg);
+
+      if (!employeeId) {
+        showMessage(msg, 'Pilih karyawan lebih dulu.', 'error');
+        $('#kor-emp').focus();
+        return;
+      }
+      if (!workDate) {
+        showMessage(msg, 'Tanggal belum dipilih.', 'error');
+        $('#kor-date').focus();
+        return;
+      }
+      if (workDate > todayIso()) {
+        showMessage(msg, 'Tanggal di masa depan belum bisa dicatat.', 'error');
+        return;
+      }
+      if (!dayStatus) {
+        showMessage(msg, 'Pilih status hari.', 'error');
+        $('#kor-status').focus();
+        return;
+      }
+      if ([lateMinutes, earlyLeaveMinutes, overtimeMinutes].some((n) => !Number.isFinite(n) || n < 0)) {
+        showMessage(msg, 'Hitungan menit tidak boleh negatif.', 'error');
+        return;
+      }
+      if (note.length < 5) {
+        showMessage(msg, 'Tulis alasan koreksi minimal 5 huruf.', 'error');
+        $('#kor-note').focus();
+        return;
+      }
+
+      const existing = currentDay();
+      if (existing?.is_closed) {
+        showMessage(msg, 'Catatan tanggal ini sudah ditutup dan tidak bisa dikoreksi.', 'error');
+        return;
+      }
+
+      const btn = $('#btn-save');
+      setBusy(btn, true, 'Menyimpan…');
+
+      const result = await saveAttendanceDay({
+        employeeId,
+        workDate,
+        dayStatus,
+        lateMinutes,
+        earlyLeaveMinutes,
+        overtimeMinutes,
+        note,
+      });
+
+      setBusy(btn, false);
+
+      if (!result.ok) {
+        showMessage(msg, result.message, 'error');
+        return;
+      }
+
+      toast(result.data?.created
+        ? 'Catatan absensi dibuat.'
+        : 'Koreksi absensi disimpan.');
+
+      $('#kor-note').value = '';
+      await loadDays();
+    });
+
+    $('#day-list').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-edit]');
+      if (!btn) return;
+
+      $('#kor-emp').value = btn.dataset.edit;
+      if (btn.dataset.date) $('#kor-date').value = btn.dataset.date;
+
+      const day = currentDay();
+      if (day) fillFrom(day);
+
+      $('#form-correct').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    $('#btn-logout').addEventListener('click', async () => {
+      if (!isConfigured) {
+        location.href = '../login.html';
+        return;
+      }
+      await signOut('../login.html');
+    });
+
+    /* ---------------- mulai ---------------- */
+
+    (async () => {
+      const session = await requireSession('../');
+      if (!session) return;
+
+      if (session.demo) {
+        $('#hero-text').textContent = 'Mode tampilan.';
+        $('#day-list').innerHTML =
+          '<p class="empty">Hubungkan dulu ke database untuk memakai halaman ini.</p>';
+        $('#btn-save').disabled = true;
+        return;
+      }
+
+      const role = session.employee?.role;
+      // Koreksi absensi hanya untuk HR dan admin perusahaan.
+      if (!['hr_admin', 'company_admin'].includes(role)) {
+        location.replace('../beranda.html');
+        return;
+      }
+
+      state.role = role;
+
+      const options = Object.entries(STATUS_TEXT).map(([value, label]) =>
+        `<option value="${esc(value)}">${esc(label)}</option>`,
+      ).join('');
+      $('#kor-status').innerHTML = options;
+
+      $('#kor-date').value = todayIso();
+
+      const loaded = await loadEmployees();
+      if (!loaded) return;
+
+      await loadDays();
+      resetForm();
+    })();
+  </script>
+</body>
+</html>
