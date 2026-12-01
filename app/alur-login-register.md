@@ -69,8 +69,12 @@ undangan).
 Layar: `admin/karyawan.html`
 
 1. Admin menekan **Tambah karyawan**.
-2. Isi: nama, nomor karyawan, cabang, divisi, atasan, peran, tipe jadwal,
-   gaji pokok + tunjangan tetap, tanggal masuk, penanda karyawan lapangan.
+2. Isi: nama, email, nomor WhatsApp, jabatan, divisi, peran, cabang, jam kerja.
+   Cukup itu — **atasan tidak dipilih**: database mengisinya dari supervisor
+   divisi tersebut (kepala divisi, atau karyawan berperan Supervisor di divisi
+   yang sama). Jadi contohnya: Andi supervisor divisi IT, Reza karyawan divisi
+   IT → Reza otomatis beratasankan Andi. Divisi yang belum ada ikut dibuat
+   otomatis saat nama divisinya diketik.
 3. Email **opsional** di sini — karyawan mengisinya sendiri saat aktivasi.
    Ini mengurangi pekerjaan admin dan menghindari salah tulis email.
 4. Setelah tersimpan, muncul tombol **Buat kode aktivasi**.
@@ -120,8 +124,10 @@ Layar: `login.html`
    "Akun ini tidak terhubung ke karyawan aktif. Hubungi admin."
 3. Arahkan sesuai peran:
    - `employee` → `beranda.html`
-   - `supervisor` → `persetujuan.html` (dengan tautan ke beranda)
-   - `hr_admin` / `company_admin` → `admin/rekap.html`
+   - `supervisor` → `beranda.html` (halaman persetujuan belum dibuat)
+   - `hr_admin` → `beranda.html` (HR ikut absen; menu Kelola ada di beranda)
+   - `company_admin` → `admin/karyawan.html` (admin tidak ikut absen dan tidak
+     dihitung di tagihan)
    - terdaftar di `platform_admins` → `owner/dasbor.html`
 4. Sesi disimpan Supabase; membuka `index.html` saat sudah login langsung
    dilempar ke halaman sesuai peran. `login.html` menolak bila sudah login.

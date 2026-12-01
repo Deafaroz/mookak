@@ -30,10 +30,14 @@ supabase/
 │  ├─ 0015_activation.sql             kode aktivasi akun + batas percobaan
 │  ├─ 0016_register_company.sql        pendaftaran perusahaan + tambah karyawan
 │  ├─ 0017_branches.sql                cabang / lokasi kantor (titik absen)
-│  └─ 0018_plan_choice.sql             pilihan paket & siklus penagihan saat daftar
+│  ├─ 0018_plan_choice.sql             pilihan paket & siklus penagihan saat daftar
+│  ├─ 0019_shift_templates.sql         template jam kerja reguler & shift
+│  ├─ 0020_shift_schedule.sql          jadwal shift / libur per tanggal
+│  └─ 0021_webauthn_challenges.sql     tantangan pendaftaran sidik jari
 ├─ functions/
 │  ├─ activate-account/index.ts      Edge Function: kode -> akun login
-│  └─ register-company/index.ts      Edge Function: pendaftaran perusahaan
+│  ├─ register-company/index.ts      Edge Function: pendaftaran perusahaan
+│  └─ webauthn-register/index.ts     Edge Function: pendaftaran sidik jari
 ├─ tests/
 │  ├─ 0000_local_bootstrap.sql        stub auth Supabase untuk uji lokal
 │  └─ smoke_test.sql                  uji fungsional + RLS
@@ -103,6 +107,29 @@ ke `assets/js/config.js`; yang dipakai browser hanya kunci `anon`.
 Catatan: `rpc_verify_invite` dan `rpc_activate_invite` sengaja hanya boleh
 dipanggil `service_role`, dan `code_hash` tidak di-grant ke peran `authenticated`
 sehingga tidak bisa dibaca lewat PostgREST.
+
+## Pendaftaran sidik jari (Edge Function)
+
+Langkah 3 di `daftar.html` memanggil Edge Function `webauthn-register` setelah
+akun aktif. Pekerjaannya dua tahap:
+
+1. `action: "options"` — membuat tantangan acak 32 byte yang berlaku 5 menit,
+   menyimpannya di `webauthn_challenges` bersama asal aplikasi dan domain `rp`,
+   lalu mengembalikan pengaturan WebAuthn yang dipakai HP.
+2. `action: "verify"` — memeriksa jenis data, tantangan, asal aplikasi, dan
+   domain `rp`; membaca `attestationObject` (CBOR) untuk mengambil kunci publik,
+   lalu menyimpannya ke `webauthn_credentials`. Tantangan langsung ditandai
+   terpakai sehingga tidak bisa dipakai dua kali.
+
+```bash
+supabase functions deploy webauthn-register
+```
+
+Fungsi ini **memeriksa JWT** (tanpa `--no-verify-jwt`): pemanggil harus sedang
+login dan `employees.user_id` harus menunjuk akun tersebut. Kunci privat tidak
+pernah dikirim ke server; yang disimpan hanya kunci publik. Tabel
+`webauthn_challenges` tidak punya policy RLS dan hanya bisa diakses
+`service_role`.
 
 ## Pendaftaran perusahaan (Edge Function)
 
