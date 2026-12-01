@@ -321,7 +321,8 @@ python3 -m venv /tmp/pgenv && /tmp/pgenv/bin/pip install pgserver
 XDG_RUNTIME_DIR=/tmp python3 verify_migrations.py --fresh
 ```
 
-Hasil terakhir: **20/20 berkas lulus**, 35 tabel, 91 policy RLS, 53 fungsi.
+Hasil terakhir pada db-absen: **26 dari 26 berkas migrasi sudah diterapkan**,
+36 tabel, 91 policy RLS, dan 72 fungsi.
 Uji fungsional mencakup geofence, akurasi GPS, biometrik, idempotensi offline,
 urutan kunjungan, cuti + approval, pembatalan cuti, lembur 5,5×, invoice
 (minimum seat + pajak), isolasi data antar peran, aktivasi akun dengan kode
