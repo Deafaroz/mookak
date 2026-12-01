@@ -30,11 +30,11 @@ Ada tiga lapis:
 │    Baca  : lewat API (PostgREST) sesuai policy RLS           │
 │    Tulis : hanya lewat RPC untuk data uang/hukum/bukti       │
 ├──────────────────────────────────────────────────────────────┤
-│ 2. Schema app.*          fungsi internal (23 fungsi)         │
+│ 2. Schema app.*          fungsi internal (35 fungsi)         │
 │    Bantu RLS, hitung jarak, upah sejam, penjaga trigger      │
 │    Tidak diekspos sebagai endpoint API                       │
 ├──────────────────────────────────────────────────────────────┤
-│ 3. public.rpc_*          pintu tulis resmi (21 fungsi)       │
+│ 3. public.rpc_*          pintu tulis resmi (37 fungsi)       │
 │    SECURITY DEFINER: validasi pelaku, GPS, waktu, status     │
 │    Setiap koreksi penting dicatat ke audit_log               │
 └──────────────────────────────────────────────────────────────┘
@@ -394,7 +394,7 @@ PK gabungan `(notification_id, user_id)` + `read_at`. Dipisah dari
 
 ---
 
-## 6. Fungsi bantu di schema `app` (23)
+## 6. Fungsi bantu di schema `app` (35)
 
 Semua `SECURITY DEFINER`, `STABLE`, dan memakai `search_path` tetap.
 
@@ -428,6 +428,10 @@ Semua `SECURITY DEFINER`, `STABLE`, dan memakai `search_path` tetap.
 | `app.notify(...)` | Membuat baris `notifications`. |
 | `app.ensure_leave_balance(...)` | Membuat/mengambil baris saldo cuti (dikunci `FOR UPDATE`). |
 | `app.seed_company_defaults(company_id)` | Data awal perusahaan: shift, kebijakan, jenis cuti, aturan lembur. |
+| `app.slugify(text)` | Ubah nama jadi slug huruf kecil tanpa spasi; bukan pengenal unik, akhiran diurus pemanggil. |
+| `app.generate_invite_code()` | Kode aktivasi 6 angka; hanya hash-nya yang disimpan di `employee_invites`. |
+| `app.seed_shift_templates(company_id)` | Template jam kerja bawaan: Reguler (Sen–Jum 08–17) dan Shift Pagi/Siang/Malam; tidak menimpa yang sudah diubah. |
+| `app.seed_shift_templates_on_company()` | Trigger: menyiapkan template shift otomatis saat perusahaan baru dibuat. |
 
 **Penjaga (trigger)**
 
@@ -440,14 +444,29 @@ Semua `SECURITY DEFINER`, `STABLE`, dan memakai `search_path` tetap.
 | `app.guard_locked_payroll_period()` | Buka/ubah/hapus periode `locked`/`paid`. |
 | `app.guard_locked_payroll_item()` | Ubah item gaji di periode terkunci. |
 | `app.guard_invoice_overlap()` | Invoice dengan periode bertumpang tindih. |
+| `app.default_attendee_flag()` | Mengisi `is_attendee`; admin perusahaan otomatis ditandai tidak ikut absen. |
+| `app.block_non_attendee_punch()` | Absensi untuk karyawan yang ditandai tidak ikut absen. |
+
+**Atasan otomatis (divisi)**
+
+| Fungsi | Kegunaan |
+|---|---|
+| `app.department_supervisor(company, department)` | Supervisor satu divisi: kepala divisi, atau karyawan aktif berperan `supervisor` di divisi itu. |
+| `app.department_upper(company, head)` | Atasan bagi kepala divisi: HR lebih dulu, lalu admin perusahaan. |
+| `app.sync_department_supervisor(company, department)` | Menyamakan atasan semua anggota divisi dengan supervisor divisi itu. |
+| `app.set_employee_supervisor()` | Trigger yang mengisi `employees.supervisor_id` dari divisinya. |
+| `app.after_employee_department_change()` | Trigger setelah divisi karyawan berubah: atasan ikut disesuaikan. |
+| `app.after_department_head_change()` | Trigger setelah kepala divisi berubah: anggota divisi ikut disesuaikan. |
 
 ---
 
-## 7. RPC publik (21)
+## 7. RPC publik (37)
 
 Semua `SECURITY DEFINER` dan mengembalikan `jsonb` (kecuali
 `rpc_platform_overview` yang mengembalikan tabel). Semua memeriksa pelaku
-sendiri; RLS bukan satu-satunya penjaga.
+sendiri; RLS bukan satu-satunya penjaga. Tiga RPC aktivasi dan pendaftaran
+(`rpc_verify_invite`, `rpc_activate_invite`, `rpc_register_company`) hanya boleh
+dipanggil `service_role` lewat Edge Function, tidak pernah dari browser.
 
 ### Absensi & kunjungan
 
@@ -458,6 +477,31 @@ sendiri; RLS bukan satu-satunya penjaga.
 | `rpc_end_visit` | `client_event_id`, `visit_id`, `lat`, `lng`, `accuracy_m`, `notes`, `photo_path` | Pemilik kunjungan |
 | `rpc_day_timeline` | `employee_id`, `work_date` | Diri sendiri / atasan / HR |
 | `rpc_correct_attendance_day` | `attendance_day_id`, `day_status`, `late_minutes`, `early_leave_minutes`, `overtime_minutes`, `note` | HR; dicatat di `audit_log` |
+| `rpc_record_attendance_day` | `employee_id`, `work_date`, `day_status`, `late_minutes`, `early_leave_minutes`, `overtime_minutes`, `note` | HR; membuat catatan walau tanggal itu belum punya data, dicatat di `audit_log` |
+
+### Karyawan & aktivasi
+
+| Fungsi | Parameter | Siapa |
+|---|---|---|
+| `rpc_create_employee` | `employee` (jsonb, sekaligus `department_id`) | HR / admin perusahaan |
+| `rpc_create_invite` | `employee_id` | HR / admin perusahaan; kode 6 angka hanya muncul sekali |
+| `rpc_revoke_invite` | `invite_id` | HR / admin perusahaan |
+| `rpc_verify_invite` | `code`, `email`, `ip_hash` | Edge Function `activate-account` (`service_role`) |
+| `rpc_activate_invite` | `code`, `user_id`, `email` | Edge Function `activate-account` (`service_role`) |
+| `rpc_register_company` | `company`, `admin`, `user_id`, `plan_code`, `billing_cycle` | Edge Function `register-company` (`service_role`) |
+| `rpc_set_employee_attendee` | `employee_id`, `is_attendee` | HR / admin perusahaan |
+
+### Jadwal & shift
+
+| Fungsi | Parameter | Siapa |
+|---|---|---|
+| `rpc_save_shift` | `shift` (jsonb) | HR / admin perusahaan |
+| `rpc_set_employee_shift` | `employee_id`, `shift_id` | HR / admin perusahaan |
+| `rpc_save_shift_assignment` | `employee_id`, `work_date`, `shift_id`, `is_day_off`, `note` | Supervisor / HR / admin |
+| `rpc_clear_shift_assignment` | `employee_id`, `work_date` | Supervisor / HR / admin |
+| `rpc_seed_shift_templates` | — | HR / admin perusahaan; menyiapkan ulang template yang terhapus |
+| `rpc_save_department` | `name`, `id` | HR / admin perusahaan; kepala divisi ikut menentukan atasan |
+| `rpc_save_branch` | `branch` (jsonb) | HR / admin perusahaan |
 
 ### Cuti
 
