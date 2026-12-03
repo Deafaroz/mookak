@@ -30,19 +30,19 @@ supabase/
 │  ├─ 0015_activation.sql             kode aktivasi akun + batas percobaan
 │  ├─ 0016_register_company.sql        pendaftaran perusahaan + tambah karyawan
 │  ├─ 0017_branches.sql                cabang / lokasi kantor (titik absen)
-│  ├─ 0018_plan_choice.sql            pilihan paket & siklus penagihan saat daftar
-│  ├─ 0019_shift_templates.sql        template jam kerja reguler & shift, jam kerja per karyawan
-│  ├─ 0020_shift_schedule.sql         jadwal shift / libur per tanggal (supervisor, HR)
-│  ├─ 0021_webauthn_challenges.sql    tantangan pendaftaran sidik jari (khusus Edge Function)
-│  ├─ 0022_attendee_flag.sql          penanda ikut absen / seat berbayar; admin dikecualikan
-│  ├─ 0023_division_supervisor.sql    atasan otomatis dari supervisor divisi + rpc_save_department
+│  ├─ 0018_plan_choice.sql             pilihan paket & siklus penagihan saat daftar
+│  ├─ 0019_shift_templates.sql         template jam kerja reguler & shift
+│  ├─ 0020_shift_schedule.sql          jadwal shift / libur per tanggal
+│  ├─ 0021_webauthn_challenges.sql     tantangan pendaftaran sidik jari
+│  ├─ 0022_attendee_flag.sql           penanda ikut absen / seat berbayar; admin dikecualikan
+│  ├─ 0023_division_supervisor.sql     atasan otomatis dari supervisor divisi + rpc_save_department
 │  ├─ 0024_create_employee_department.sql tambah karyawan sekaligus divisinya
-│  ├─ 0025_record_attendance_day.sql  koreksi absensi HR untuk tanggal tanpa data
-│  └─ 0026_overtime_completion.sql    selesaikan lembur: menit aktual + upah
+│  ├─ 0025_record_attendance_day.sql   koreksi absensi HR untuk tanggal tanpa data
+│  ├─ 0026_overtime_completion.sql     selesaikan lembur: menit aktual + upah
 ├─ functions/
 │  ├─ activate-account/index.ts      Edge Function: kode -> akun login
 │  ├─ register-company/index.ts      Edge Function: pendaftaran perusahaan
-│  └─ (webauthn-register)            Edge Function: sidik jari (source belum ada di repo)
+│  └─ webauthn-register/            Edge Function: sidik jari (source belum ada di repo)
 ├─ tests/
 │  ├─ 0000_local_bootstrap.sql        stub auth Supabase untuk uji lokal
 │  └─ smoke_test.sql                  uji fungsional + RLS
@@ -162,11 +162,14 @@ header `Authorization: Bearer <access_token>` wajib ada. Alurnya dua langkah:
    mengembalikan `challenge`, `rp` (`{ name, id }`), serta `user`
    (`{ id, name, displayName }`) dalam base64url.
 2. `{ action: 'verify', employeeId, id, rawId, type, response: {
-   clientDataJSON, attestationObject } }` → server memverifikasi tantangan lalu
-   menyimpan public key ke `webauthn_credentials` dan menandai challenge terpakai.
+   clientDataJSON, attestationObject } }` → server memeriksa jenis data, tantangan,
+   asal aplikasi, dan domain `rp`; membaca `attestationObject` (CBOR) untuk
+   mengambil kunci publik, menyimpannya ke `webauthn_credentials`, lalu menandai
+   challenge terpakai sehingga tidak bisa dipakai dua kali.
 
-Perangkat yang diminta: authenticator platform (sidik jari/Face ID), ES256 dan
-RS256, `userVerification: required`, `attestation: none`. Tabel
+Selain memeriksa JWT, function ini memastikan `employees.user_id` menunjuk akun
+pemanggil. Perangkat yang diminta: authenticator platform (sidik jari/Face ID),
+ES256 dan RS256, `userVerification: required`, `attestation: none`. Tabel
 `webauthn_challenges` tanpa policy RLS dan hanya bisa ditulis `service_role`,
 jadi isinya tidak terbaca lewat API publik.
 
@@ -350,8 +353,8 @@ python3 -m venv /tmp/pgenv && /tmp/pgenv/bin/pip install pgserver
 XDG_RUNTIME_DIR=/tmp python3 verify_migrations.py --fresh
 ```
 
-Hasil terakhir: **26/26 berkas lulus**, 36 tabel, 36 RLS aktif, 91 policy,
-72 fungsi (35 `app` + 37 RPC).
+Hasil terakhir pada db-absen: **26 dari 26 berkas migrasi sudah diterapkan**,
+36 tabel, 36 RLS aktif, 91 policy RLS, dan 72 fungsi (35 `app` + 37 RPC).
 Uji fungsional mencakup geofence, akurasi GPS, biometrik, idempotensi offline,
 urutan kunjungan, cuti + approval, pembatalan cuti, lembur 5,5×, invoice
 (minimum seat + pajak), isolasi data antar peran, aktivasi akun dengan kode
