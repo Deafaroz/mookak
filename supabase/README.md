@@ -30,10 +30,19 @@ supabase/
 │  ├─ 0015_activation.sql             kode aktivasi akun + batas percobaan
 │  ├─ 0016_register_company.sql        pendaftaran perusahaan + tambah karyawan
 │  ├─ 0017_branches.sql                cabang / lokasi kantor (titik absen)
-│  └─ 0018_plan_choice.sql             pilihan paket & siklus penagihan saat daftar
+│  ├─ 0018_plan_choice.sql            pilihan paket & siklus penagihan saat daftar
+│  ├─ 0019_shift_templates.sql        template jam kerja reguler & shift, jam kerja per karyawan
+│  ├─ 0020_shift_schedule.sql         jadwal shift / libur per tanggal (supervisor, HR)
+│  ├─ 0021_webauthn_challenges.sql    tantangan pendaftaran sidik jari (khusus Edge Function)
+│  ├─ 0022_attendee_flag.sql          penanda ikut absen / seat berbayar; admin dikecualikan
+│  ├─ 0023_division_supervisor.sql    atasan otomatis dari supervisor divisi + rpc_save_department
+│  ├─ 0024_create_employee_department.sql tambah karyawan sekaligus divisinya
+│  ├─ 0025_record_attendance_day.sql  koreksi absensi HR untuk tanggal tanpa data
+│  └─ 0026_overtime_completion.sql    selesaikan lembur: menit aktual + upah
 ├─ functions/
 │  ├─ activate-account/index.ts      Edge Function: kode -> akun login
-│  └─ register-company/index.ts      Edge Function: pendaftaran perusahaan
+│  ├─ register-company/index.ts      Edge Function: pendaftaran perusahaan
+│  └─ (webauthn-register)            Edge Function: sidik jari (source belum ada di repo)
 ├─ tests/
 │  ├─ 0000_local_bootstrap.sql        stub auth Supabase untuk uji lokal
 │  └─ smoke_test.sql                  uji fungsional + RLS
@@ -141,6 +150,51 @@ Semua perusahaan tetap mulai dengan percobaan 14 hari.
 Setelah itu `admin/karyawan.html` dipakai untuk menambah karyawan
 (`rpc_create_employee`, dengan pilihan cabang) dan membuat kode aktivasi untuk
 mereka. Bila cabang tidak dipilih, karyawan masuk kantor pusat.
+
+## Pendaftaran sidik jari (Edge Function `webauthn-register`)
+
+`biometrik.js` mendaftarkan perangkat lewat Edge Function `webauthn-register`
+yang berjalan dengan `verify_jwt = true` — pengguna harus sudah login karena
+header `Authorization: Bearer <access_token>` wajib ada. Alurnya dua langkah:
+
+1. `{ action: 'options', employeeId }` → server membuat challenge acak 32 byte,
+   menyimpannya di `webauthn_challenges` (berlaku 5 menit, sekali pakai) dan
+   mengembalikan `challenge`, `rp` (`{ name, id }`), serta `user`
+   (`{ id, name, displayName }`) dalam base64url.
+2. `{ action: 'verify', employeeId, id, rawId, type, response: {
+   clientDataJSON, attestationObject } }` → server memverifikasi tantangan lalu
+   menyimpan public key ke `webauthn_credentials` dan menandai challenge terpakai.
+
+Perangkat yang diminta: authenticator platform (sidik jari/Face ID), ES256 dan
+RS256, `userVerification: required`, `attestation: none`. Tabel
+`webauthn_challenges` tanpa policy RLS dan hanya bisa ditulis `service_role`,
+jadi isinya tidak terbaca lewat API publik.
+
+```bash
+supabase functions deploy webauthn-register
+```
+
+Berbeda dari dua function sebelumnya, perintah ini **tanpa**
+`--no-verify-jwt`, karena sesi karyawan yang membuktikan identitas pemanggil.
+
+Source `webauthn-register` belum tersimpan di repo; yang tersedia hanya versi
+live di proyek db-absen. Untuk menariknya ke repo:
+
+```bash
+supabase functions download webauthn-register
+```
+
+## Ringkasan Edge Function
+
+| Slug | Tugas | `verify_jwt` | Source di repo | Status di db-absen |
+|---|---|---|---|---|
+| `activate-account` | kode aktivasi → akun login | `false` | ya | ACTIVE v1 |
+| `register-company` | pendaftaran perusahaan + admin | `false` | ya | ACTIVE v3 |
+| `webauthn-register` | challenge + simpan kunci perangkat | `true` | belum | ACTIVE v1 |
+
+Ketiganya `POST` JSON dengan CORS terbuka dan `Cache-Control: no-store`, serta
+memakai kode error domain `45xxx` yang sama dengan RPC. Kunci
+`service_role` hanya hidup di dalam function, tidak pernah di browser.
 
 ## Alur pemakaian sehari-hari
 
@@ -282,9 +336,11 @@ konsultan HR — dokumen ini bukan nasihat hukum.
 ## Yang belum termasuk
 
 Layar HTML/CSS/JS ada di folder `../app`; folder ini tetap murni database.
-Belum ada: verifikasi signature WebAuthn di sisi server (Edge Function
-`webauthn-register`), pembuatan PDF invoice, penjadwalan otomatis invoice
-bulanan (`pg_cron`), serta notifikasi email/WhatsApp. Titik sambungnya sudah disiapkan (tabel
+Belum ada: verifikasi signature WebAuthn saat absen (`rpc_punch` baru memeriksa
+bahwa kredensial terdaftar dan belum dicabut) — pendaftaran perangkat sendiri
+sudah jalan lewat Edge Function `webauthn-register`; lalu pembuatan PDF invoice,
+penjadwalan otomatis invoice bulanan (`pg_cron`), serta notifikasi
+email/WhatsApp. Titik sambungnya sudah disiapkan (tabel
 `notifications`, `audit_log`, `platform_settings`, dan RPC yang siap dipanggil).
 
 ## Verifikasi
@@ -294,7 +350,8 @@ python3 -m venv /tmp/pgenv && /tmp/pgenv/bin/pip install pgserver
 XDG_RUNTIME_DIR=/tmp python3 verify_migrations.py --fresh
 ```
 
-Hasil terakhir: **20/20 berkas lulus**, 35 tabel, 91 policy RLS, 53 fungsi.
+Hasil terakhir: **26/26 berkas lulus**, 36 tabel, 36 RLS aktif, 91 policy,
+72 fungsi (35 `app` + 37 RPC).
 Uji fungsional mencakup geofence, akurasi GPS, biometrik, idempotensi offline,
 urutan kunjungan, cuti + approval, pembatalan cuti, lembur 5,5×, invoice
 (minimum seat + pajak), isolasi data antar peran, aktivasi akun dengan kode

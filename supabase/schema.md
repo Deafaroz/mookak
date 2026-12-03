@@ -1,17 +1,17 @@
 # Skema Database Aplikasi Absensi
 
 Dokumen ini merangkum seluruh isi database: tabel, kolom penting, aturan pengaman,
-fungsi, dan cara kerja tiap bagian. Ditulis dari 14 berkas migrasi di folder
+fungsi, dan cara kerja tiap bagian. Ditulis dari 26 berkas migrasi di folder
 `migrations/` dan sudah diterapkan pada proyek Supabase **db-absen**.
 
 | Ringkasan | Jumlah |
 |---|---|
-| Tabel di schema `public` | 34 |
-| Tabel dengan RLS aktif | 34 |
-| Policy RLS | 90 |
-| Fungsi (schema `app` + RPC publik) | 44 |
+| Tabel di schema `public` | 36 |
+| Tabel dengan RLS aktif | 36 |
+| Policy RLS | 91 |
+| Fungsi (schema `app` 35 + RPC publik 37) | 72 |
 | Tipe enum | 10 |
-| Berkas migrasi | 14 |
+| Berkas migrasi | 26 |
 | Paket langganan awal | 3 |
 
 ---
@@ -26,15 +26,15 @@ Ada tiga lapis:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ 1. Tabel public.*        tempat data tinggal (33 tabel)      │
+│ 1. Tabel public.*        tempat data tinggal (36 tabel)      │
 │    Baca  : lewat API (PostgREST) sesuai policy RLS           │
 │    Tulis : hanya lewat RPC untuk data uang/hukum/bukti       │
 ├──────────────────────────────────────────────────────────────┤
-│ 2. Schema app.*          fungsi internal (23 fungsi)         │
+│ 2. Schema app.*          fungsi internal (35 fungsi)         │
 │    Bantu RLS, hitung jarak, upah sejam, penjaga trigger      │
 │    Tidak diekspos sebagai endpoint API                       │
 ├──────────────────────────────────────────────────────────────┤
-│ 3. public.rpc_*          pintu tulis resmi (21 fungsi)       │
+│ 3. public.rpc_*          pintu tulis resmi (37 fungsi)       │
 │    SECURITY DEFINER: validasi pelaku, GPS, waktu, status     │
 │    Setiap koreksi penting dicatat ke audit_log               │
 └──────────────────────────────────────────────────────────────┘
@@ -136,7 +136,7 @@ Enum bisa ditambah nilainya dengan `alter type ... add value`.
 
 ## 5. Tabel per domain
 
-### 5.1 Organisasi dan akun (7 tabel)
+### 5.1 Organisasi dan akun (9 tabel)
 
 **`companies`** — tenant / perusahaan.
 `id`, `name`, `slug` (unik), `legal_name`, `tax_id` (NPWP), `billing_email`,
@@ -186,10 +186,26 @@ Dasar upah sejam lembur = `monthly_wage / 173`.
 Hanya public key yang disimpan; data biometrik tidak pernah keluar dari HP.
 
 **`webauthn_challenges`** — tantangan sekali pakai saat mendaftarkan perangkat.
-`employee_id`, `challenge` (acak 32 byte), `origin` (asal aplikasi), `rp_id`
-(domain), `expires_at` (5 menit), `used_at`, `created_at`. Ditulis hanya oleh
-Edge Function `webauthn-register` dengan `service_role`; tanpa policy RLS dan
-hak akses `anon`/`authenticated` dicabut, jadi isinya tidak terbaca lewat API.
+`company_id`, `employee_id`, `challenge` (acak 32 byte), `origin` (asal
+aplikasi), `rp_id` (domain), `expires_at` (5 menit), `used_at`, `created_at`.
+Ditulis hanya oleh Edge Function `webauthn-register` dengan `service_role`;
+tanpa policy RLS dan hak akses `anon`/`authenticated` dicabut, jadi isinya
+tidak terbaca lewat API.
+
+**`employee_invites`** — kode aktivasi akun karyawan.
+`company_id`, `employee_id`, `code_hash` (SHA-256 kode 6 angka), `expires_at`
+(default 7 hari), `used_at`, `revoked_at`, `claimed_user_id` (→ `auth.users`),
+`created_by`, `created_at`. Kode asli tidak pernah disimpan dan hanya
+dikembalikan sekali oleh `rpc_create_invite`. Dua indeks unik parsial menjaga
+satu kode aktif per karyawan dan satu kode aktif per `code_hash`. HR hanya
+boleh membaca statusnya — kolom `code_hash` sengaja tidak di-grant sehingga
+tidak bisa dibaca lewat PostgREST — dan semua perubahan lewat RPC.
+
+**`activation_attempts`** — jejak percobaan aktivasi, pembatas tebakan kode.
+`id` (bigint identity), `email`, `ip_hash`, `code_hash`, `succeeded`,
+`created_at`. Tanpa policy RLS dan hanya bisa dibaca/ditulis `service_role`.
+`rpc_verify_invite` menolak setelah 8 percobaan salah dalam 15 menit untuk satu
+email atau satu IP, dan membersihkan baris yang lebih tua dari 7 hari.
 
 ### 5.2 Jadwal kerja (3 tabel)
 
@@ -378,7 +394,7 @@ PK gabungan `(notification_id, user_id)` + `read_at`. Dipisah dari
 
 ---
 
-## 6. Fungsi bantu di schema `app` (23)
+## 6. Fungsi bantu di schema `app` (35)
 
 Semua `SECURITY DEFINER`, `STABLE`, dan memakai `search_path` tetap.
 
@@ -412,6 +428,16 @@ Semua `SECURITY DEFINER`, `STABLE`, dan memakai `search_path` tetap.
 | `app.notify(...)` | Membuat baris `notifications`. |
 | `app.ensure_leave_balance(...)` | Membuat/mengambil baris saldo cuti (dikunci `FOR UPDATE`). |
 | `app.seed_company_defaults(company_id)` | Data awal perusahaan: shift, kebijakan, jenis cuti, aturan lembur. |
+| `app.seed_shift_templates(company_id)` | Template jam kerja bawaan: Reguler (Sen–Jum 08–17) dan Shift Pagi/Siang/Malam; tidak menimpa template yang sudah diubah. |
+| `app.seed_shift_templates_on_company()` | Trigger `AFTER INSERT` pada `companies` yang memanggil template di atas. |
+| `app.generate_invite_code()` | Kode aktivasi 6 angka acak; hanya hash-nya yang disimpan. |
+| `app.slugify(text)` | Nama → slug huruf kecil tanpa spasi; akhiran unik diurus pemanggil. |
+| `app.department_supervisor(company, department)` | Supervisor efektif sebuah divisi: kepala divisi, atau karyawan aktif berperan `supervisor` di divisi itu. |
+| `app.department_upper(company, head)` | Atasan dari kepala divisi: HR, lalu admin perusahaan. |
+| `app.sync_department_supervisor(company, department)` | Menyamakan `supervisor_id` seluruh anggota divisi dengan supervisor efektif. |
+| `app.set_employee_supervisor()` | Trigger pengisi `employees.supervisor_id` dari divisi karyawan. |
+| `app.after_employee_department_change()` | Trigger penyelaras setelah karyawan pindah divisi atau berganti peran. |
+| `app.after_department_head_change()` | Trigger penyelaras setelah kepala divisi berganti. |
 
 **Penjaga (trigger)**
 
@@ -424,10 +450,12 @@ Semua `SECURITY DEFINER`, `STABLE`, dan memakai `search_path` tetap.
 | `app.guard_locked_payroll_period()` | Buka/ubah/hapus periode `locked`/`paid`. |
 | `app.guard_locked_payroll_item()` | Ubah item gaji di periode terkunci. |
 | `app.guard_invoice_overlap()` | Invoice dengan periode bertumpang tindih. |
+| `app.default_attendee_flag()` | Mengisi `is_attendee`; akun `company_admin` otomatis tidak ikut absen. |
+| `app.block_non_attendee_punch()` | Mencatat absensi untuk karyawan yang ditandai tidak ikut absen. |
 
 ---
 
-## 7. RPC publik (21)
+## 7. RPC publik (37)
 
 Semua `SECURITY DEFINER` dan mengembalikan `jsonb` (kecuali
 `rpc_platform_overview` yang mengembalikan tabel). Semua memeriksa pelaku
@@ -442,6 +470,7 @@ sendiri; RLS bukan satu-satunya penjaga.
 | `rpc_end_visit` | `client_event_id`, `visit_id`, `lat`, `lng`, `accuracy_m`, `notes`, `photo_path` | Pemilik kunjungan |
 | `rpc_day_timeline` | `employee_id`, `work_date` | Diri sendiri / atasan / HR |
 | `rpc_correct_attendance_day` | `attendance_day_id`, `day_status`, `late_minutes`, `early_leave_minutes`, `overtime_minutes`, `note` | HR; dicatat di `audit_log` |
+| `rpc_record_attendance_day` | `employee_id`, `work_date`, `day_status`, `late_minutes`, `early_leave_minutes`, `overtime_minutes`, `note` | HR; mengubah baris yang ada atau membuatnya bila belum ada |
 
 ### Cuti
 
@@ -469,6 +498,30 @@ sendiri; RLS bukan satu-satunya penjaga.
 | `rpc_set_payroll_period_status` | `period_id`, `status` (`locked`/`paid`) | HR |
 | `rpc_delete_payroll_period` | `period_id` | HR, hanya status `draft` |
 
+### Aktivasi akun & karyawan
+
+| Fungsi | Parameter | Siapa |
+|---|---|---|
+| `rpc_create_invite` | `employee_id` | HR; kode 6 angka dikembalikan sekali saja |
+| `rpc_revoke_invite` | `invite_id` | HR; membatalkan kode yang belum dipakai |
+| `rpc_verify_invite` | `code`, `email`, `ip_hash` | **Hanya `service_role`**; memeriksa kode dan membatasi 8 percobaan/15 menit |
+| `rpc_activate_invite` | `code`, `user_id`, `email` | **Hanya `service_role`**; menautkan akun Auth ke karyawan |
+| `rpc_register_company` | `company`, `admin`, `user_id`, `plan_code`, `billing_cycle` | **Hanya `service_role`**; perusahaan + admin pertama + langganan percobaan |
+| `rpc_create_employee` | `employee` (`full_name`, `email`, `phone`, `position`, `role`, `branch_id`, `shift_id`, `department_name`) | HR; karyawan tanpa akun login |
+
+### Organisasi & jadwal kerja
+
+| Fungsi | Parameter | Siapa |
+|---|---|---|
+| `rpc_save_branch` | `branch` (`id`, `name`, `address`, `latitude`, `longitude`, `geofence_radius_m`, `timezone`, `is_head_office`, `is_active`) | HR/admin; cabang pertama otomatis kantor pusat |
+| `rpc_save_department` | `name`, `id` | HR/admin; nama yang sudah ada dipakai ulang |
+| `rpc_save_shift` | `shift` (`id`, `name`, `code`, `start_time`, `end_time`, `break_minutes`, `late_tolerance_minutes`, `work_days`, `branch_id`, `is_default`, `is_active`) | HR/admin |
+| `rpc_seed_shift_templates` | — | HR/admin; menyiapkan template bawaan tanpa menimpa yang ada |
+| `rpc_set_employee_shift` | `employee_id`, `shift_id` | Supervisor, HR, admin |
+| `rpc_save_shift_assignment` | `assignment` (`employee_id`, `work_date`, `shift_id`, `is_day_off`, `note`) | Supervisor, HR, admin |
+| `rpc_clear_shift_assignment` | `employee_id`, `work_date` | Supervisor, HR, admin |
+| `rpc_set_employee_attendee` | `employee_id`, `is_attendee` | Admin perusahaan |
+
 ### Penagihan & platform
 
 | Fungsi | Parameter | Siapa |
@@ -495,6 +548,7 @@ Keterangan: **B** = boleh baca, **T** = boleh tambah/ubah, **H** = boleh hapus,
 | `employees` | B diri sendiri | B bawahannya | B semua + T | B semua + T | — |
 | `employee_compensations` | B sendiri | — | B semua + T | B semua + T | — |
 | `webauthn_credentials` | B/T sendiri | B sendiri | B semua, H | B semua, H | — |
+| `employee_invites` | — | — | B status undangan | B status undangan | B semua |
 | `shifts`, `holidays`, `attendance_policies`, `overtime_rules`, `leave_types`, `leave_policies` | B | B | B + T | B + T + H | — |
 | `shift_assignments` | B | B + T + H | B + T + H | B + T + H | — |
 | `attendance_days`, `attendance_events`, `visits` | B sendiri | B bawahannya | B semua | B semua | — |
@@ -512,6 +566,11 @@ Keterangan: **B** = boleh baca, **T** = boleh tambah/ubah, **H** = boleh hapus,
 | `notification_reads` | B/T/H sendiri | B/T/H sendiri | B/T/H sendiri | B/T/H sendiri | — |
 
 Catatan penting:
+- `employee_invites` tidak punya policy tulis; perubahan hanya lewat RPC, dan
+  kolom `code_hash` tidak di-grant ke `authenticated` maupun `anon`.
+- `activation_attempts` dan `webauthn_challenges` **tanpa policy sama sekali**;
+  keduanya hanya dibaca/ditulis `service_role` (fungsi aktivasi dan Edge
+  Function `webauthn-register`).
 - Tabel **tanpa policy tulis sama sekali**: `attendance_days`,
   `attendance_events`, `visits`, `leave_balances`, `leave_requests`,
   `leave_ledger`, `overtime_requests`, `overtime_calculations`,
@@ -536,7 +595,15 @@ Catatan penting:
    `pg_advisory_xact_lock` + pengecekan rentang tanggal.
 6. **Slip gaji lama aman.** Periode `locked`/`paid` tidak bisa diubah, dibuka,
    atau dihapus; item gajinya juga terkunci.
-7. **Semua waktu `updated_at` otomatis.**
+7. **Admin perusahaan tidak ikut absensi.** Saat dibuat, `is_attendee` diisi
+   otomatis `false` untuk `company_admin`, dan pencatatan absensi untuk karyawan
+   yang tidak ikut absen ditolak.
+8. **Atasan otomatis dari divisi.** `supervisor_id` diisi dari supervisor divisi
+   dan diselaraskan ulang saat karyawan pindah divisi/peran atau kepala divisi
+   berganti — tidak diisi manual.
+9. **Perusahaan baru langsung punya jam kerja.** Trigger `AFTER INSERT` pada
+   `companies` menyiapkan template Reguler dan Shift Pagi/Siang/Malam.
+10. **Semua waktu `updated_at` otomatis.**
 
 ---
 
@@ -639,7 +706,10 @@ tertangkap `EXCEPTION WHEN OTHERS`. Skema memakai kelas `45xxx`.
 | 0012 | `0012_rpc_operations.sql` | absen, kunjungan, cuti, lembur, koreksi | ✅ |
 | 0013 | `0013_billing_rpc.sql` | invoice, pembayaran, panel owner | ✅ |
 | 0014 | `0014_defaults.sql` | paket, pengaturan, seed per perusahaan | ✅ |
-| 0015–0018 | aktivasi, pendaftaran, cabang, pilihan paket | akun, cabang, langganan | ✅ |
+| 0015 | `0015_activation.sql` | undangan aktivasi, pembatas percobaan, 4 RPC kode aktivasi | ✅ |
+| 0016 | `0016_register_company.sql` | pendaftaran perusahaan + admin pertama | ✅ |
+| 0017 | `0017_branches.sql` | cabang (geofence, kantor pusat) + tambah karyawan | ✅ |
+| 0018 | `0018_plan_choice.sql` | paket dan siklus penagihan saat pendaftaran | ✅ |
 | 0019 | `0019_shift_templates.sql` | template jam kerja reguler & shift, jam kerja per karyawan | ✅ |
 | 0020 | `0020_shift_schedule.sql` | jadwal shift / libur per tanggal (supervisor, HR) | ✅ |
 | 0021 | `0021_webauthn_challenges.sql` | tantangan pendaftaran sidik jari (khusus Edge Function) | ✅ |
@@ -650,8 +720,8 @@ tertangkap `EXCEPTION WHEN OTHERS`. Skema memakai kelas `45xxx`.
 | 0026 | `0026_overtime_completion.sql` | selesaikan lembur disetujui: catat menit aktual + hitung upah | ✅ |
 
 Proyek Supabase aktif: **db-absen** (`mrgkjfpqdcrfpzvygrzo`, PostgreSQL 17,
-region ap-south-1). Verifikasi ulang: 34 tabel, 34 RLS aktif, 90 policy,
-44 fungsi, 10 enum, 3 paket, 1 baris `platform_settings`.
+region ap-south-1). Verifikasi ulang: 36 tabel, 36 RLS aktif, 91 policy,
+72 fungsi (35 `app` + 37 RPC), 10 enum, 3 paket, 1 baris `platform_settings`.
 
 ---
 
@@ -668,5 +738,106 @@ Skema ini murni database. Belum termasuk:
 - Notifikasi email/WhatsApp (tabel `notifications` sudah siap).
 - Data awal tenant: akun login pertama, `platform_admins`, perusahaan, dan
   cabang beserta koordinatnya.
+
+---
+
+## 14. Edge Function (Deno)
+
+Ada tiga Edge Function yang menempel pada database ini. Aturan bisnis tetap
+di RPC; function hanya menjembatani Supabase Auth dan WebAuthn, karena hanya
+di server kunci `service_role` boleh dipakai.
+
+| Slug | Tugas | `verify_jwt` | Source di repo | Status di db-absen |
+|---|---|---|---|---|
+| `activate-account` | kode aktivasi → akun login | `false` | `functions/activate-account/index.ts` | ACTIVE v1 |
+| `register-company` | wizard daftar → perusahaan + admin | `false` | `functions/register-company/index.ts` | ACTIVE v3 |
+| `webauthn-register` | challenge + simpan public key perangkat | `true` | **belum ada** | ACTIVE v1 |
+
+Semua function memakai `POST` JSON, membalas `OPTIONS` dengan `ok`, menolak
+method lain dengan 405, dan mengirim `Access-Control-Allow-Origin: *` serta
+`Cache-Control: no-store`. Balasan gagal selalu berbentuk `{ code, message }`
+dengan kode domain `45xxx` dari bagian 11.
+
+Variabel lingkungan yang tersedia otomatis di Supabase: `SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` (plus `SUPABASE_DB_URL`,
+`SUPABASE_JWKS`, `SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_SECRET_KEYS`). Kunci
+`service_role` tidak pernah dikirim ke browser.
+
+### 14.1 `activate-account`
+
+Endpoint `<SUPABASE_URL>/functions/v1/activate-account`, tanpa JWT karena
+dipanggil `daftar.html` sebelum pengguna punya sesi.
+
+- Kiriman: `{ code, email, password }`.
+- Langkah: validasi bentuk → `rpc_verify_invite(p_code, p_email, p_ip_hash)` →
+  `auth.admin.createUser` (email sudah dikonfirmasi) →
+  `rpc_activate_invite(p_code, p_user_id, p_email)`.
+- `p_ip_hash` = SHA-256 dari `"<service_role_key>:<ip>"`, jadi pembatasan
+  8 percobaan per 15 menit bisa jalan tanpa menyimpan IP asli. IP diambil dari
+  `x-forwarded-for`, `cf-connecting-ip`, atau `x-real-ip`.
+- Balasan 200: `{ ok, employee_id, company_id, company_name, full_name, role,
+  access_token, refresh_token, app_url? }` — sesi dikembalikan supaya karyawan
+  tidak perlu masuk dua kali. `app_url` hanya terisi bila `APP_URL` di-set.
+- Kegagalan: kode salah `400/45006`, kode terpakai atau kedaluwarsa
+  `409/45009`, terlalu banyak percobaan `429/45009`, email sudah punya akun
+  `409`, password lemah `400/22023`, kegagalan lain `500/45000`.
+- Bila `rpc_activate_invite` ditolak setelah user Auth dibuat, user itu langsung
+  dihapus lagi supaya tidak ada akun yatim.
+- Deploy: `supabase functions deploy activate-account --no-verify-jwt`
+
+### 14.2 `register-company`
+
+Endpoint `<SUPABASE_URL>/functions/v1/register-company`, tanpa JWT karena
+pendaftar belum punya akun.
+
+- Kiriman: `{ company: { name, industry, headcount, city }, admin: { name,
+  email, phone, password }, plan, billing_cycle }`.
+- Validasi bentuk: nama perusahaan dan nama admin minimal 2 karakter,
+  `headcount` bilangan bulat 1–5000, email berpola umum, nomor WhatsApp opsional
+  dengan pola `^(\+?62|0)8[0-9]{7,13}$`, password minimal 10 karakter. `plan`
+  default `standard`, `billing_cycle` default `monthly`; nilai yang tidak dikenal
+  ditolak database.
+- Langkah: `auth.admin.createUser` (email dikonfirmasi) →
+  `rpc_register_company(p_company, p_admin, p_user_id, p_plan_code,
+  p_billing_cycle)` yang membuat perusahaan `trial`, karyawan admin pertama,
+  langganan percobaan, dan data awal perusahaan.
+- Balasan 200: `{ ok, company_id, company_name, employee_id, full_name, role,
+  plan, plan_name, billing_cycle, discount_percent, trial_ends_at,
+  access_token, refresh_token }`.
+- Bila RPC gagal, user Auth yang baru dibuat dihapus lagi.
+- Deploy: `supabase functions deploy register-company --no-verify-jwt`
+
+### 14.3 `webauthn-register`
+
+Endpoint `<SUPABASE_URL>/functions/v1/webauthn-register`, dengan JWT
+(`verify_jwt = true`): wajib header `Authorization: Bearer <access_token>` milik
+karyawan yang sedang login. Dipanggil `app/assets/js/biometrik.js` dalam dua
+langkah:
+
+1. `{ "action": "options", "employeeId": "<uuid>" }` → balasan berisi
+   `challenge` (base64url), `rp` (`{ name, id }`), dan `user`
+   (`{ id: <base64url>, name, displayName }`). Server menyimpan challenge acak
+   32 byte di `webauthn_challenges` beserta `origin`, `rp_id`, dan masa berlaku
+   5 menit; tabel itu tanpa policy RLS dan hanya bisa ditulis `service_role`.
+2. Perangkat membuat pasangan kunci dengan `navigator.credentials.create`,
+   lalu klien mengirim `{ "action": "verify", "employeeId", "id", "rawId",
+   "type", "response": { "clientDataJSON", "attestationObject" } }` (semua
+   biner base64url). Server memverifikasi tantangan lalu menyimpan kredensial
+   ke `webauthn_credentials` (`credential_id` unik, `public_key`, `sign_count`,
+   `transports`, `aaguid`) dan menandai challenge `used_at`.
+
+Parameter yang diminta klien: `ES256 (-7)` dan `RS256 (-257)`,
+`authenticatorAttachment: platform`, `userVerification: required`,
+`residentKey: preferred`, `attestation: none`, timeout 60 detik. Hanya public
+key yang disimpan; data biometrik tidak pernah keluar dari perangkat.
+
+Deploy: `supabase functions deploy webauthn-register` (JWT tetap diverifikasi,
+jadi **tanpa** `--no-verify-jwt`).
+
+Catatan: source function ini belum disimpan di repo, sehingga ringkasan di atas
+disusun dari kontrak `app/assets/js/biometrik.js`, tabel migrasi 0002 dan 0021,
+serta metadata deploy. Di db-absen sudah ada 1 baris di `webauthn_challenges`
+dan 1 kredensial aktif, jadi alurnya pernah dipakai sungguhan. Verifikasi
+signature saat absen tetap belum dikerjakan (lihat bagian 13).
 
 Langkah pengisian awal ada di `README.md` (bagian "Cara memasang di Supabase").
