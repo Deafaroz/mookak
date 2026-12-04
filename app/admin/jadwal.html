@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#f2f5fa">
   <title>Jadwal shift · Absen</title>
   <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 <body>
-  <div class="app">
+  <div class="app admin-container">
     <header class="appbar">
       <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -35,9 +36,9 @@
         <p class="hero__text" id="hero-text">Memuat jadwal…</p>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Pilih karyawan</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Pilih karyawan</h2>
+        <p class="admin-card__text">
           Pilih satu karyawan, lalu atur harinya. Yang tidak diubah otomatis mengikuti
           jam kerja tetapnya.
         </p>
@@ -55,16 +56,16 @@
         <p class="hint" id="week-label" style="text-align:center;margin-top:6px"></p>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Jadwal 7 hari</h2>
+      <section class="admin-card">
+        <h2 class="admin-card__title">Jadwal 7 hari</h2>
         <div id="day-list">
           <p class="empty">Memuat…</p>
         </div>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Cara kerjanya</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Cara kerjanya</h2>
+        <p class="admin-card__text">
           «Ikut jam kerja tetap» berarti karyawan memakai jam kerja yang terpasang di
           halaman Karyawan. Pilih shift lain hanya untuk hari yang berbeda, atau tandai
           <strong>Libur</strong> untuk hari yang tidak masuk.

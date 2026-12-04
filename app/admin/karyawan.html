@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#f2f5fa">
   <title>Karyawan · Absen</title>
   <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 <body>
-  <div class="app">
+  <div class="app admin-container">
     <header class="appbar">
       <a class="icon-btn" href="../beranda.html" aria-label="Kembali ke beranda">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -36,7 +37,7 @@
       </section>
 
       <!-- Kode aktivasi yang baru dibuat. Hanya muncul sekali. -->
-      <section class="card" id="code-card" hidden>
+      <section class="admin-card" id="code-card" hidden>
         <div class="code-box">
           <p class="code-box__label">Kode aktivasi</p>
           <p class="code-box__value" id="code-value">000000</p>
@@ -53,17 +54,17 @@
         <button class="btn btn--text btn--block" type="button" id="btn-code-close">Sudah, tutup</button>
       </section>
 
-      <section class="card" id="branch-card">
-        <h2 class="card__title">Lokasi kantor</h2>
-        <p class="card__text" id="branch-text">Memuat cabang…</p>
+      <section class="admin-card" id="branch-card">
+        <h2 class="admin-card__title">Lokasi kantor</h2>
+        <p class="admin-card__text" id="branch-text">Memuat cabang…</p>
         <a class="btn btn--ghost btn--block" href="perusahaan.html" id="branch-link" style="margin-top:12px">
           Atur cabang &amp; lokasi
         </a>
       </section>
 
-      <section class="card" id="shift-card">
-        <h2 class="card__title">Jam kerja</h2>
-        <p class="card__text" id="shift-text">Memuat jam kerja…</p>
+      <section class="admin-card" id="shift-card">
+        <h2 class="admin-card__title">Jam kerja</h2>
+        <p class="admin-card__text" id="shift-text">Memuat jam kerja…</p>
         <a class="btn btn--ghost btn--block" href="jam-kerja.html" id="shift-link" style="margin-top:12px">
           Atur jam kerja &amp; shift
         </a>
@@ -72,9 +73,9 @@
         </a>
       </section>
 
-      <section class="card" id="payroll-card">
-        <h2 class="card__title">Gaji, libur &amp; koreksi</h2>
-        <p class="card__text">
+      <section class="admin-card" id="payroll-card">
+        <h2 class="admin-card__title">Gaji, libur &amp; koreksi</h2>
+        <p class="admin-card__text">
           Gaji dipakai untuk menghitung upah lembur dan slip gaji. Hari libur dipakai
           agar tanggal libur tidak dihitung sebagai absen. Koreksi dipakai saat ada
           absen yang salah catat.
@@ -90,9 +91,9 @@
         </a>
       </section>
 
-      <section class="card" id="add-card">
-        <h2 class="card__title">Tambah karyawan</h2>
-        <p class="card__text">
+      <section class="admin-card" id="add-card">
+        <h2 class="admin-card__title">Tambah karyawan</h2>
+        <p class="admin-card__text">
           Karyawan yang ditambahkan di sini belum punya akun. Setelah dibuatkan kode,
           mereka aktivasi sendiri lewat halaman daftar.
         </p>
@@ -167,8 +168,8 @@
         </form>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Daftar karyawan</h2>
+      <section class="admin-card">
+        <h2 class="admin-card__title">Daftar karyawan</h2>
 
         <div class="field" style="margin:12px 0 4px">
           <label class="field__label" for="search">Cari</label>

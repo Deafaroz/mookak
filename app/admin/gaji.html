@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#f2f5fa">
   <title>Gaji karyawan · Absen</title>
   <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 <body>
-  <div class="app">
+  <div class="app admin-container">
     <header class="appbar">
       <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -35,21 +36,21 @@
         <p class="hero__text" id="hero-text">Memuat data gaji…</p>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Kenapa perlu diisi?</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Kenapa perlu diisi?</h2>
+        <p class="admin-card__text">
           Upah lembur dihitung dari <strong>gaji pokok + tunjangan tetap</strong> dibagi 173.
           Tanpa angka ini, upah lembur setiap karyawan akan tercatat nol dan slip gaji
           tidak bisa dibuat.
         </p>
-        <p class="card__text" style="margin-top:10px">
+        <p class="admin-card__text" style="margin-top:10px">
           Gaji lama tidak ditimpa. Saat menaikkan gaji, masa berlaku gaji sebelumnya
           ditutup otomatis, sehingga slip periode lama tetap memakai angka yang dulu.
         </p>
       </section>
 
-      <section class="card" id="form-card">
-        <h2 class="card__title">Atur gaji</h2>
+      <section class="admin-card" id="form-card">
+        <h2 class="admin-card__title">Atur gaji</h2>
 
         <form id="form-salary" novalidate style="margin-top:14px">
           <div class="field">
@@ -83,7 +84,7 @@
                    placeholder="Contoh: kenaikan tahunan 2026">
           </div>
 
-          <div class="card" style="background:#f8fafc;margin:14px 0 0">
+          <div class="admin-card" style="background:#f8fafc;margin:14px 0 0">
             <dl class="facts">
               <div class="fact"><dt>Gaji bulanan</dt><dd id="sal-total">—</dd></div>
               <div class="fact"><dt>Upah per jam lembur</dt><dd id="sal-hourly">—</dd></div>
@@ -98,19 +99,19 @@
         </form>
       </section>
 
-      <section class="card" id="history-card" hidden>
-        <h2 class="card__title">Riwayat gaji karyawan ini</h2>
+      <section class="admin-card" id="history-card" hidden>
+        <h2 class="admin-card__title">Riwayat gaji karyawan ini</h2>
         <div id="history-list"></div>
       </section>
 
-      <section class="card" id="policy-card">
-        <h2 class="card__title">Rate potongan kehadiran</h2>
-        <p class="card__text">
+      <section class="admin-card" id="policy-card">
+        <h2 class="admin-card__title">Rate potongan kehadiran</h2>
+        <p class="admin-card__text">
           Setiap perusahaan punya aturan sendiri soal telat dan tidak masuk. Angka
           di sini dipakai saat gaji satu periode dihitung: menit telat, pulang lebih
           awal, dan tidak masuk tanpa kabar.
         </p>
-        <p class="card__text" style="margin-top:10px">
+        <p class="admin-card__text" style="margin-top:10px">
           Upah sejam lembur tetap <strong>1/173</strong> dari gaji, karena itu aturan
           pemerintah dan sama untuk semua perusahaan. Yang berbeda per perusahaan
           adalah potongan kehadiran di bawah ini.
@@ -162,7 +163,7 @@
             <p class="hint">Periode gaji sebelum tanggal ini tetap memakai rate lama.</p>
           </div>
 
-          <div class="card" style="background:#f8fafc;margin:14px 0 0">
+          <div class="admin-card" style="background:#f8fafc;margin:14px 0 0">
             <dl class="facts">
               <div class="fact"><dt>Contoh: telat 30 menit</dt><dd id="pol-preview-late">—</dd></div>
               <div class="fact"><dt>Tidak masuk sehari</dt><dd id="pol-preview-absent">—</dd></div>
@@ -179,16 +180,16 @@
         <div id="policy-current" style="margin-top:14px"></div>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Daftar karyawan</h2>
+      <section class="admin-card">
+        <h2 class="admin-card__title">Daftar karyawan</h2>
         <div id="salary-list">
           <p class="empty">Memuat…</p>
         </div>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Sudah selesai?</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Sudah selesai?</h2>
+        <p class="admin-card__text">
           Gaji hanya perlu diperbarui saat ada kenaikan atau karyawan baru. Setelah
           terisi, lembur dan slip gaji bisa dihitung dengan benar.
         </p>

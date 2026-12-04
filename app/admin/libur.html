@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#f2f5fa">
   <title>Hari libur · Absen</title>
   <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 <body>
-  <div class="app">
+  <div class="app admin-container">
     <header class="appbar">
       <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -35,22 +36,22 @@
         <p class="hero__text" id="hero-text">Memuat hari libur…</p>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Kenapa perlu diisi?</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Kenapa perlu diisi?</h2>
+        <p class="admin-card__text">
           Tanggal yang tercatat libur tidak dihitung sebagai absen. Tanpa daftar ini,
           semua karyawan akan tampil <strong>absen</strong> di tanggal libur nasional,
           dan upah lembur di hari libur tidak bisa dihitung dengan tarif yang benar.
         </p>
-        <p class="card__text" style="margin-top:10px">
+        <p class="admin-card__text" style="margin-top:10px">
           Centang <strong>cuti bersama</strong> untuk libur yang mengikuti kebijakan
           pemerintah. Sesuai aturan, cuti bersama <em>tidak</em> mengurangi cuti tahunan —
           centang pilihan kedua hanya bila perusahaan memang memotongnya.
         </p>
       </section>
 
-      <section class="card" id="form-card">
-        <h2 class="card__title" id="form-title">Tambah hari libur</h2>
+      <section class="admin-card" id="form-card">
+        <h2 class="admin-card__title" id="form-title">Tambah hari libur</h2>
 
         <form id="form-holiday" novalidate style="margin-top:14px">
           <input type="hidden" id="hol-id">
@@ -87,16 +88,16 @@
         </form>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Daftar hari libur</h2>
+      <section class="admin-card">
+        <h2 class="admin-card__title">Daftar hari libur</h2>
         <div id="holiday-list">
           <p class="empty">Memuat…</p>
         </div>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Sudah selesai?</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Sudah selesai?</h2>
+        <p class="admin-card__text">
           Hari libur hanya perlu diisi sekali untuk satu tahun. Perubahan tanggal
           libur cukup diubah di baris yang sudah ada.
         </p>

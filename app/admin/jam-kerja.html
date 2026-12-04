@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#f2f5fa">
   <title>Jam kerja · Absen</title>
   <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 <body>
-  <div class="app">
+  <div class="app admin-container">
     <header class="appbar">
       <a class="icon-btn" href="karyawan.html" aria-label="Kembali ke karyawan">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -35,15 +36,15 @@
         <p class="hero__text" id="hero-text">Memuat jam kerja…</p>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Template siap pakai</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Template siap pakai</h2>
+        <p class="admin-card__text">
           Setiap perusahaan baru otomatis punya empat template: <strong>Reguler</strong>
           (Senin–Jumat 08.00–17.00), <strong>Shift Pagi</strong> (07.00–15.00),
           <strong>Shift Siang</strong> (15.00–23.00), dan <strong>Shift Malam</strong>
           (23.00–07.00).
         </p>
-        <p class="card__text" style="margin-top:10px">
+        <p class="admin-card__text" style="margin-top:10px">
           Jam, hari kerja, dan toleransi terlambat boleh diubah sesuai sistem perusahaan.
           Template tidak bisa dihapus permanen — cukup dinonaktifkan, supaya riwayat absensi
           karyawan tetap utuh.
@@ -53,9 +54,9 @@
         </button>
       </section>
 
-      <section class="card" id="form-card">
-        <h2 class="card__title" id="form-title">Tambah jam kerja</h2>
-        <p class="card__text">
+      <section class="admin-card" id="form-card">
+        <h2 class="admin-card__title" id="form-title">Tambah jam kerja</h2>
+        <p class="admin-card__text">
           Buat pola jam baru bila perusahaan punya shift khusus, misalnya shift gudang
           atau jaga malam akhir pekan.
         </p>
@@ -130,16 +131,16 @@
         </form>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Daftar jam kerja</h2>
+      <section class="admin-card">
+        <h2 class="admin-card__title">Daftar jam kerja</h2>
         <div id="shift-list">
           <p class="empty">Memuat…</p>
         </div>
       </section>
 
-      <section class="card">
-        <h2 class="card__title">Sudah selesai?</h2>
-        <p class="card__text">
+      <section class="admin-card">
+        <h2 class="admin-card__title">Sudah selesai?</h2>
+        <p class="admin-card__text">
           Pilih jam kerja saat menambah karyawan, atau ubah belakangan dari daftar
           karyawan — termasuk oleh supervisor untuk timnya.
         </p>
